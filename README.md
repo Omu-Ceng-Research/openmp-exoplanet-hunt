@@ -517,8 +517,8 @@ Veri setleri grup oluşma sırasına göre tahsis edilmektedir. Her grup, yalnı
 | 08 | 23***500 | `grup08.lcb`, `grup08_tic.txt` |
 | 09 | 22***010 | `grup09.lcb`, `grup09_tic.txt` |
 | 10 | 23***557 | `grup10.lcb`, `grup10_tic.txt` |
-| 11 | — | `grup11.lcb`, `grup11_tic.txt` |
-| 12 | — | `grup12.lcb`, `grup12_tic.txt` |
+| 11 | 23***543 | `grup11.lcb`, `grup11_tic.txt` |
+| 12 | 24***826 | `grup12.lcb`, `grup12_tic.txt` |
 | 13 | — | `grup13.lcb`, `grup13_tic.txt` |
 | 14 | — | `grup14.lcb`, `grup14_tic.txt` |
 | 15 | — | `grup15.lcb`, `grup15_tic.txt` |
