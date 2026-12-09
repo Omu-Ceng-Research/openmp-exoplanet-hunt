@@ -5,10 +5,17 @@ CFLAGS  ?= -O3 -march=native -fopenmp -Wall -Wextra
 BENCH   := ../ortak
 PY      ?= python3
 
-all: bls_seri
+all: bls_seri bls_paralel
 
 bls_seri: bls_seri.c $(BENCH)/bench.h
 	$(CC) $(CFLAGS) -I$(BENCH) -o $@ $< -lm
+
+# Paralel sürüm. Yöntem adı bench.h kaydının "yontem" sütununa yazılır:
+#   make -B bls_paralel YONTEM=dis_dinamik
+# -B: yalnızca YONTEM değiştiğinde de yeniden derlemeyi zorlar.
+YONTEM ?= paralel
+bls_paralel: bls_paralel.c $(BENCH)/bench.h
+	$(CC) $(CFLAGS) -I$(BENCH) -DYONTEM_ADI=\"$(YONTEM)\" -o $@ $< -lm
 
 # ---------------------------------------------------------------- sentetik girdiler
 # Depoya konmaz; her makinede aynı tohumla aynı dosya üretilir.
@@ -37,7 +44,7 @@ dogrula: bls_seri kucuk.lcb
 	$(PY) degerlendir.py --aday kucuk_seri.csv --gercek kucuk_gercek.csv
 
 clean:
-	rm -f bls_seri *.o
+	rm -f bls_seri bls_paralel *.o
 
 temizle: clean
 	rm -f *.lcb *_gercek.csv *_toi.csv *_seri.csv
