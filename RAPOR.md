@@ -33,7 +33,31 @@
 
 ## 4. Süre ve hızlanma
 
-**Tablo 2. Süre (s), girdi: ______ , derleyici: ______** (G1, G2, G3 için ayrı tablo)
+**Tablo 2.1. Süre (s): T_seri = 6.139, girdi: G1-ffi.lcb , derleyici: gcc-13.3** (G1)
+
+| p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
+|---|---|---|---|---|---|
+| 1 | 6.139 | 6.060 | 6.120 | | |
+| 2 | | 3.321 | 3.383 | | |
+| 4 | | 1.922 | 1.959 | | |
+| 8 | | 1.366 | 1.160 | | |
+| 16 | | 0.807 | 0.775 | | |
+| P_fiz = 14| | 0.905 | 0.788 | | |
+| P_mant = 20 | | 2.557 | 0.689 | | |
+
+**Tablo 2.2. Süre (s): T_seri = 9.225, girdi: G2-karisik.lcb, derleyici: gcc-13.3** (G2)
+
+| p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
+|---|---|---|---|---|---|
+| 1 | 9.225 | 9.176 | 9.197 | | |
+| 2 | | 8.099 | 6.148 | | |
+| 4 | | 5.787 | 5.356 | | |
+| 8 | | 5.458 | 4.860 | | |
+| 16 | | 5.596 | 5.447 | | |
+| P_fiz = 14 | | 5.484 | 5.614 | | |
+| P_mant = 20| | 12.277 | 6.317 | | |
+
+**Tablo 2.3. Süre (s), girdi: ______ , derleyici: ______** (G3)
 
 | p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
 |---|---|---|---|---|---|
@@ -49,8 +73,8 @@
 
 | Girdi | Dış dyn.: S | Dış dyn.: E | İç: S | İç: E | Son strateji: S | Son strateji: E |
 |---|---|---|---|---|---|---|
-| G1-ffi | | | | | | |
-| G2-karisik | | | | | | |
+| G1-ffi | 7.79 | 0.56 | | | | |
+| G2-karisik | 1.64 | 0.12 | | | | |
 | G3-uzun | | | | | | |
 
 **Tablo 4. Verim hızı, p = P_fiz, son strateji.** "Katlama hızı" = Σ (n_kullanilan × n_periyot) / süre; çıktı CSV'sinden hesaplanmaktadır.
@@ -74,9 +98,9 @@
 
 | Strateji | G1-ffi | G2-karisik | G3-uzun |
 |---|---|---|---|
-| Dış, `static` | | | |
-| Dış, `dynamic,1` | | | |
-| Dış, `guided` | | | |
+| Dış, `static` | 0.905 | 5.484 | |
+| Dış, `dynamic,1` | 0.788 | 5.614 | |
+| Dış, `guided` | 0.887 | 6.675 | |
 | Dış, LPT + `dynamic,1` (İ2) | | | |
 | İç, chunk = ____ | | | |
 | İç içe / task + taskloop (Z4) | | | |
