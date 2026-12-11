@@ -10,7 +10,7 @@ all: bls_seri
 bls_seri: bls_seri.c $(BENCH)/bench.h
 	$(CC) $(CFLAGS) -I$(BENCH) -o $@ $< -lm
 
-bls_paralel: bls_paralel.c $(BENCH)/bench.h
+bls_paralel_z1: bls_paralel_z1.c $(BENCH)/bench.h
 	$(CC) $(CFLAGS) -I$(BENCH) -o $@ $< -lm
 
 # ---------------------------------------------------------------- sentetik girdiler
