@@ -530,3 +530,45 @@ static void hepsini_isle_taskloop(void *arg)
         }
     }
 }
+
+
+
+
+static long yildiz_maliyet(const Yildiz *y, const Ayar *a);
+static void yildizlari_lpt_sirala(const Yildiz *yildizlar, int m, const Ayar *a, int *lpt_indices)
+{
+    typedef struct { int idx; long maliyet; } Maliyet;
+    Maliyet *maliyetler = malloc((size_t)m * sizeof(Maliyet));
+    if (!maliyetler) return;
+    
+    for (int i = 0; i < m; i++) {
+        maliyetler[i] = (Maliyet){ i, yildiz_maliyet(&yildizlar[i], a) };
+    }
+    
+    /* Azalan maliyet sıralaması (LPT) */
+    for (int i = 0; i < m - 1; i++) {
+        for (int j = i + 1; j < m; j++) {
+            if (maliyetler[j].maliyet > maliyetler[i].maliyet) {
+                long tmp_mal = maliyetler[i].maliyet;
+                int tmp_idx = maliyetler[i].idx;
+                maliyetler[i].maliyet = maliyetler[j].maliyet;
+                maliyetler[i].idx = maliyetler[j].idx;
+                maliyetler[j].maliyet = tmp_mal;
+                maliyetler[j].idx = tmp_idx;
+            }
+        }
+    }
+    
+    /* LPT indekslerini doldur (azalan maliyet sırası) */
+    for (int i = 0; i < m; i++) {
+        lpt_indices[i] = maliyetler[i].idx;
+    }
+    
+    free(maliyetler);
+}
+
+static long yildiz_maliyet(const Yildiz *y, const Ayar *a)
+{
+    int nf_tahmin = (int)ceil((1.0 / 0.5) / (0.5 * a->kutu_gun));
+    return (long)y->n * (long)nf_tahmin;
+}
