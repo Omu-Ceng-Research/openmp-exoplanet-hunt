@@ -4,9 +4,9 @@
 
 | Alan | Değer |
 |---|---|
-| Grup | NN |
+| Grup | 09 |
 | Sözcü öğrenci no | 23\*\*\*490 biçiminde |
-| Depo | https://github.com/kullanici/openmp-exoplanet-hunt-grupNN |
+| Depo | https://github.com/rashaCeylan/openmp-exoplanet-hunt-grup09 |
 | Gerçek veri | Sektör 61, `grupNN.lcb` |
 
 ## 1. Özet
@@ -16,6 +16,8 @@
 ## 2. Paralelleştirme stratejisi
 
 [Z1–Z4 adımlarının nasıl gerçeklendiği anlatılmalıdır. Z4 kararı ölçümle gerekçelendirilmelidir: hangi strateji neden seçilmiştir, diğerleri hangi girdide neden geride kalmıştır. Yapılan ileri adımlar (İ1–İ5) belirtilmelidir.]
+
+**Z2 - İç paralellik.** Tek bir yıldızda `yildiz_ara` içindeki periyot döngüsü paralelleştirilmiştir. Her P_k için `bls_periyot` çağrısı diğer periyotlardan bağımsızdır ve sonucunu yalnızca kendi `sr[k]` elemanına yazmaktadır. Katlamada kullanılan S ve C dizileri paylaşıldığında yarış durumu oluşacağından, her thread paralel bölgenin başında kendi tamponunu bir kez ayırmaktadır. Bir periyodun maliyeti kutu sayısıyla (nb = P / kutu) orantılıdır. Frekans ızgarası uzun periyottan başladığı için ilk iterasyonlar daha pahalıdır. Bu nedenle `schedule(dynamic, 32)` seçilmiştir. Chunk boyutu G3'te p = 12 için 8-128 aralığında taranmıştır (`sonuc/chunk_ic.csv`). Medyan süreler arasındaki fark %2,5'in altında kalmış, en iyi sonuç 32 ile alınmıştır. Spektrum düzeltme döngüleri (q ve srd) iterasyon maliyetleri eşit olduğu için `schedule(static)` ile paralelleştirilmiştir. Her SR(P_k) seri sürümdekiyle aynı işlem sırasıyla hesaplandığından spektrum seriyle bit düzeyinde aynıdır.
 
 ## 3. Ölçüm ortamı
 
