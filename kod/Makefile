@@ -43,3 +43,7 @@ temizle: clean
 	rm -f *.lcb *_gercek.csv *_toi.csv *_seri.csv
 
 .PHONY: all veri ref dogrula clean temizle
+
+YONTEM ?= dis_dinamik
+bls_paralel: bls_paralel.c $(BENCH)/bench.h
+	$(CC) $(CFLAGS) -DYONTEM_ADI=\"$(YONTEM)\" -I$(BENCH) -o $@ $< -lm
