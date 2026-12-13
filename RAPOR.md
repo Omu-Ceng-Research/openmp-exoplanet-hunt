@@ -19,6 +19,8 @@
 
 **Z2 - İç paralellik.** Tek bir yıldızda `yildiz_ara` içindeki periyot döngüsü paralelleştirilmiştir. Her P_k için `bls_periyot` çağrısı diğer periyotlardan bağımsızdır ve sonucunu yalnızca kendi `sr[k]` elemanına yazmaktadır. Katlamada kullanılan S ve C dizileri paylaşıldığında yarış durumu oluşacağından, her thread paralel bölgenin başında kendi tamponunu bir kez ayırmaktadır. Bir periyodun maliyeti kutu sayısıyla (nb = P / kutu) orantılıdır. Frekans ızgarası uzun periyottan başladığı için ilk iterasyonlar daha pahalıdır. Bu nedenle `schedule(dynamic, 32)` seçilmiştir. Chunk boyutu G3'te p = 12 için 8-128 aralığında taranmıştır (`sonuc/chunk_ic.csv`). Medyan süreler arasındaki fark %2,5'in altında kalmış, en iyi sonuç 32 ile alınmıştır. Spektrum düzeltme döngüleri (q ve srd) iterasyon maliyetleri eşit olduğu için `schedule(static)` ile paralelleştirilmiştir. Her SR(P_k) seri sürümdekiyle aynı işlem sırasıyla hesaplandığından spektrum seriyle bit düzeyinde aynıdır.
 
+**Z3 - SDE indirgemesi.** En iyi periyot ve SDE, düzeltilmiş spektrum üzerinde tek bir paralel döngüde hesaplanmıştır. Ortalama ve standart sapma için gereken Σ SR ve Σ SR<sup>2</sup> toplamları `reduction(+:top, top2)` ile toplanmıştır. OpenMP'nin `max` indirgemesi yalnızca değeri verdiğinden, (değer, indeks) çifti için `declare reduction(argmax)` ile kullanıcı tanımlı bir indirgeme yazılmıştır. Eşit değerlerde küçük indeksin seçilmesi sağlanmıştır. Seri döngü de eşitlikte ilk bulduğu indeksi tuttuğundan bu kural sayesinde seçilen periyot thread sayısından bağımsız olarak seriyle aynıdır. Toplama sırası değiştiği için SDE seriden son hanelerde farklı çıkabilmektedir. Fark README'deki 10<sup>-3</sup> sınırının altındadır.
+
 ## 3. Ölçüm ortamı
 
 **Tablo 1. Ölçüm ortamı**
