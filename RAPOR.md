@@ -145,9 +145,9 @@
 
 | Öğrenci (ad, no: ilk 2 ve son 3 hane, ör. 23\*\*\*490) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
 |---|---|---|
-| | | |
-| Elanur Demircioğlu, 22\*\*\*354 | Z2, Z3, İ4, Z4 (Rasha ile birlikte) | |
-| | | |
+| Rasha Muhammed Ali, 22\*\*\*010 | Z1, İ2, Z4 | |
+| Elanur Demircioğlu, 22\*\*\*354 | Z2, Z3, İ4, Z4 | |
+| Elif Duru Eken, 23\*\*\*507 | İ1, İ3, İ5 | |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
 
