@@ -617,13 +617,19 @@ static void isle_seri(Is *is)
 }
 
 /* Z1: dış döngü. Schedule YONTEM'den gelir (DIS_SCHEDULE: dis_statik, dis_dinamik, dis_guided).
- * TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
- * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
+ * Yıldızların nokta sayısı yaklaşık 1.200 ile 55.000 arasında değişir (README §5) ve maliyetleri
+ * çok farklıdır: G2'de en büyük yıldız toplam işin yaklaşık yarısıdır. static ve guided küçük
+ * p'de büyük yıldızı başka yıldızlarla aynı thread'e verebilir; dynamic,1 boşalan thread'e
+ * sıradaki yıldızı verir. G1'de yıldızlar neredeyse eşit olduğundan üç schedule pratikte aynıdır.
+ * Bir iterasyon bir yıldızın tamamı olduğundan dağıtım yükü önemsizdir, chunk büyütmek dengeyi
+ * bozar; bu yüzden Z1 için önerilen schedule dynamic,1'dir (sunucu ölçümüyle doğrulanacak). */
 static void isle_dis(Is *is)
 {
     /* Yıldızlar birbirinden bağımsızdır: yildiz_ara_seri kendi belleğini kendisi ayırır ve
      * yalnızca c[k]'ya (ve k'nın döküm yerine) yazar. İki thread aynı yere yazmadığı için
-     * yarış durumu yoktur; sonuç seri sürümle bit düzeyinde aynıdır. */
+     * yarış durumu yoktur. Her yıldız seri yoldaki yildiz_ara_seri ile aynı işlem sırasıyla
+     * hesaplanır, paralellik yalnız yıldızlar arasındadır; bu yüzden sonuç seri sürümle bit
+     * düzeyinde aynıdır. */
     #pragma omp parallel for default(none) shared(is) schedule(DIS_SCHEDULE)
     for (int k = 0; k < is->m; k++)
         yildiz_ara_seri(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k));
