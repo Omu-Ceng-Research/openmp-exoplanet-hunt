@@ -638,11 +638,137 @@ static void isle_lpt(Is *is)
     isle_seri(is);
 }
 
-/* Z4 aday B: yıldız başına task, periyot blokları için taskloop.
- * TODO(OpenMP) [Z4]. */
+/* ------------------------------------------------------------------ Z4 aday B
+ * Yıldız başına bir task; her yıldızın periyot döngüsü taskloop ile bloklara bölünür. Böylece
+ * çok yıldızlı girdide (G1) yıldızlar, tek büyük yıldızlı girdide (G3) periyot blokları,
+ * karışık girdide (G2) ikisi birlikte thread'lere dağılır. */
+
+/* Yıldız başına taskloop task sayısı = Z4_GOREV_KATSAYI × takım boyu.
+ * Sabit grainsize kullanılmaz: libgomp (GCC 13, libgomp/taskloop.c GOMP_taskloop) takımdaki
+ * task sayısı ile üretilecek task sayısının toplamı 64 × takım boyunu aşarsa bütün blokları
+ * onları üreten thread'de sırayla çalıştırır. grainsize(64) G3'te (nf = 51172) 799 task üretir
+ * ve p <= 12'de periyot döngüsü fiilen seri kalır; libomp'ta bu sınır yoktur. Task sayısını
+ * takım boyuna bağlamak eşiğin altında kalmayı ve her thread'e birkaç blok düşmesini sağlar.
+ * Adaylar 4, 8, 16 yerelde ölçülür (-DZ4_GOREV_KATSAYI=...); seçilen değer varsayılan olur. */
+#ifndef Z4_GOREV_KATSAYI
+#  define Z4_GOREV_KATSAYI 8
+#endif
+#if Z4_GOREV_KATSAYI < 1
+#  error "Z4_GOREV_KATSAYI en az 1 olmalı (taskloop num_tasks pozitif tamsayı ister)"
+#endif
+
+/* Ham tabana eklenen pay (kutu sayısı): onbin kutu ortalaması aldığından işlenmiş eğrinin uç
+ * zamanları ham uçları yuvarlama kadar aşabilir; detrend ise ham zamanların alt kümesini seçer. */
+#define TABAN_PAY_KUTU 2.0
+
+/* Bütün yıldızlara yeten BLS tamponu boyu (paralel bölgeden önce, bir kez).
+ * Bir yıldızın ihtiyacı spektrum_hazirla'daki nbmax + kmax + 2'dir; nbmax = ceil(1 / fmin /
+ * kutu) + 1 ve fmin = 1 / min(pmax, taban / 2). Aynı ifade, en uzun ham tabanla (artı pay)
+ * kırpılmış pmax ile hesaplanır: IEEE bölmesi doğru yuvarlandığından 1 / (1 / x) ve sonraki
+ * işlemler x'te tekdüzedir, bu yüzden sonuç hiçbir yıldızın ihtiyacından küçük olmamalıdır.
+ * Kırpma, büyük --pmax'ta seri yolla aynı davranışı sağlar (seri yol da taban / 2'ye kırpar).
+ * Asıl güvence yildiz_ara_task'taki yıldız başı denetimdir: sınır yetmezse sınır dışına
+ * yazmak yerine durulur. Boy int'e sığmazsa bölgeye girmeden durulur (fail fast). */
+static size_t tampon_ust_siniri(const Is *is)
+{
+    const Ayar *a = is->a;
+    double taban_ham = 0.0;
+    for (int k = 0; k < is->m; k++) {
+        const Yildiz *y = &is->y[k];
+        if (y->gecersiz || y->n < 2) continue;     /* bu yıldızlar BLS'e girmez */
+        double taban = y->t[y->n - 1] - y->t[0];   /* zamanlar artan sırada (zaman_denetle) */
+        if (taban > taban_ham) taban_ham = taban;
+    }
+    double yarim = 0.5 * (taban_ham + TABAN_PAY_KUTU * a->kutu_gun);
+    double pmax_ust = a->pmax < yarim ? a->pmax : yarim;
+    pmax_ust = 1.0 / (1.0 / pmax_ust);
+    double boy = ceil(pmax_ust / a->kutu_gun) + 1 + a->kutu_sure[a->nsure - 1] + 2;
+    if (!(boy <= INT_MAX)) olumcul("z4_task: BLS tamponu boyu int sınırını aşıyor (--pmax ya da --kutu)");
+    return (size_t)boy;
+}
+
+/* Tampon kuralı (güvenlik): bir thread'in tamponu yalnız task scheduling point içermeyen kodda
+ * kullanılır: taskloop gövdesindeki bls_periyot ve yıldız task'ındaki yildiz_bitir. Task'lar
+ * tied olduğundan (untied kullanılmaz) böyle bir parça başka bir task tarafından kesilemez;
+ * aynı thread'de tamponun iki kullanıcısı üst üste binemez. Bu fonksiyonlara scheduling point
+ * (task, taskwait, taskyield, barrier, ...) eklenirse kural bozulur. */
+static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri,
+                            Tampon *tamponlar, size_t tb_boy)
+{
+    if (y->gecersiz) { aday_kimlik(y, 0, c); return; }      /* zaman denetimi (paket_oku) */
+    double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
+    float *x = bellek_ayir((size_t)y->n, sizeof(float), "detrend akıları");
+    int m = yildiz_hazirla(y, a, tt, x, c);
+    if (!egri_yeterli(tt, m, a)) { free(tt); free(x); return; }
+
+    Spektrum sp;
+    spektrum_hazirla(&sp, tt, m, a);
+    /* Paylaşılan tampon bu yıldıza yetmiyorsa sınır dışına yazmak yerine dur (CERT ARR30-C). */
+    if ((size_t)sp.nbmax + (size_t)sp.kmax + 2 > tb_boy) {
+        char mesaj[128];
+        snprintf(mesaj, sizeof mesaj, "z4_task: TIC %lld için BLS tamponu yetersiz (%d > %zu)",
+                 (long long)y->tic, sp.nbmax + sp.kmax + 2, tb_boy);
+        olumcul(mesaj);
+    }
+
+    /* Periyot döngüsü: her sr[k] yildiz_ara_seri'deki ifadeyle, tek bir blokta hesaplanır;
+     * işlem sırası değişmediği için spektrum seri sürümle bit düzeyinde aynıdır (README §6).
+     * sp, tt, x yıldız task'ının yerel verisidir; bloklar yalnız okur, sr[k]'ye tek blok yazar.
+     * taskloop'un örtük taskgroup'u bütün blokları bekler.
+     * Sayaç unsigned: Clang 18 taskloop'u işaretsiz bir iç sayaçla açar ve int sayaçta
+     * -Wsign-compare uyarısı üretir. nf >= 1'dir (egri_yeterli); gövdedeki int k ile periyot
+     * ifadesi yildiz_ara_seri'dekiyle aynı kalır. */
+    const unsigned nf = (unsigned)sp.nf;
+    #pragma omp taskloop default(none) num_tasks(Z4_GOREV_KATSAYI * omp_get_num_threads()) \
+        shared(sp, tt, x, m, a, tamponlar, nf)
+    for (unsigned ku = 0; ku < nf; ku++) {
+        const int k = (int)ku;
+        Tampon *tb = &tamponlar[omp_get_thread_num()];
+        double P = 1.0 / (sp.fmin * exp(k * sp.lnadim));
+        int j, d; double s, r;
+        sp.sr[k] = sqrt(bls_periyot(tt, x, m, P, a, tb, &j, &d, &s, &r));
+    }
+
+    /* Düzeltme ve indirgeme yıldız task'ı içinde seri çalışır: toplamlar seri sırayla,
+     * argmax eşitlikte küçük k ile (seri sürümle aynı sonuç). */
+    spektrum_duzelt(&sp);
+    int k_en; double top, top2;
+    en_iyi_bul(sp.srd, sp.nf, &k_en, &top, &top2);
+    yildiz_bitir(tt, x, m, a, &tamponlar[omp_get_thread_num()], &sp, k_en, top, top2, c);
+
+    spektrum_teslim(&sp, dokum_yeri); free(tt); free(x);
+}
+
 static void isle_z4_task(Is *is)
 {
-    isle_seri(is);
+    const size_t tb_boy = tampon_ust_siniri(is);
+    const int ayrilan = omp_get_max_threads();
+    /* Yalnız işaretçi dizisi; tamponların kendisi bölgede, her thread'ce ayrılır. */
+    Tampon *tamponlar = bellek_ayir((size_t)ayrilan, sizeof(Tampon), "z4_task tampon dizisi");
+
+    /* Paylaşım: is (y, a salt okunur; c[k] ve dokum[k] yalnız k. yıldızın task'ınca yazılır),
+     * tamponlar (t. eleman yalnız t. thread'ce yazılır ve kullanılır), tb_boy ve ayrilan salt
+     * okunur. Yıldız task'ları single içinde üretilir; single sonundaki örtük bariyer bütün
+     * task'ları (ve taskloop bloklarını) bekler. */
+    #pragma omp parallel default(none) shared(is, tamponlar, tb_boy, ayrilan)
+    {
+        /* omp_get_max_threads takım boyunun üst sınırıdır; yine de varsayıma dayanmamak için
+         * denetlenir, aşılırsa dizinin dışına yazmak yerine durulur. */
+        if (omp_get_num_threads() > ayrilan) olumcul("z4_task: takım boyu tampon dizisini aşıyor");
+        const int t = omp_get_thread_num();
+        tamponlar[t].S = bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S");
+        tamponlar[t].C = bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C");
+        #pragma omp barrier            /* bütün tamponlar hazır olmadan task başlamaz */
+
+        #pragma omp single
+        for (int k = 0; k < is->m; k++) {
+            #pragma omp task default(none) firstprivate(k) shared(is, tamponlar, tb_boy)
+            yildiz_ara_task(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k), tamponlar, tb_boy);
+        }
+
+        free(tamponlar[t].S); free(tamponlar[t].C);
+    }
+    free(tamponlar);
 }
 
 /* Z4 aday A: iç içe parallel for (dış yıldızlar, iç periyotlar).
