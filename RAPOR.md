@@ -1,4 +1,4 @@
-# Ötegezegen Avı: Grup NN Raporu
+# Ötegezegen Avı: Grup 09 Raporu
 
 > Bu dosya bir şablondur. Köşeli parantez içindeki açıklamalar silinip yerine grubun metni yazılmalıdır. Tablolar dışındaki metin toplamda en çok 1500 kelime olmalıdır. Şekiller `sekil/` klasörüne konmalı ve rapora `![Şekil 1](sekil/...)` biçiminde eklenmelidir.
 
@@ -7,7 +7,7 @@
 | Grup | 09 |
 | Sözcü öğrenci no | 23\*\*\*490 biçiminde |
 | Depo | https://github.com/rashaCeylan/openmp-exoplanet-hunt-grup09 |
-| Gerçek veri | Sektör 61, `grupNN.lcb` |
+| Gerçek veri | Sektör 61, `grup09.lcb` |
 
 ## 1. Özet
 
@@ -84,7 +84,7 @@
 | Dış, `dynamic,1` | | | |
 | Dış, `guided` | | | |
 | Dış, LPT + `dynamic,1` (İ2) | | | |
-| İç, chunk = ____ | | | |
+| İç, chunk = 32 | | | |
 | İç içe / task + taskloop (Z4) | | | |
 | + `simd` (İ1) | | | |
 
@@ -136,7 +136,7 @@
 | Öğrenci (ad, no: ilk 2 ve son 3 hane, ör. 23\*\*\*490) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
 |---|---|---|
 | | | |
-| | | |
+| Elanur Demircioğlu, 22\*\*\*354 | Z2, Z3, İ4, Z4 (Rasha ile birlikte) | |
 | | | |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
