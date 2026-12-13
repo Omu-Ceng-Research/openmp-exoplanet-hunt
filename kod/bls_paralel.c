@@ -621,7 +621,12 @@ static void isle_seri(Is *is)
  * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
 static void isle_dis(Is *is)
 {
-    isle_seri(is);
+    /* Yıldızlar birbirinden bağımsızdır: yildiz_ara_seri kendi belleğini kendisi ayırır ve
+     * yalnızca c[k]'ya (ve k'nın döküm yerine) yazar. İki thread aynı yere yazmadığı için
+     * yarış durumu yoktur; sonuç seri sürümle bit düzeyinde aynıdır. */
+    #pragma omp parallel for default(none) shared(is) schedule(DIS_SCHEDULE)
+    for (int k = 0; k < is->m; k++)
+        yildiz_ara_seri(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k));
 }
 
 /* Z2 + Z3: iç döngü (yıldızlar sırayla, her yıldızın periyot döngüsü paralel).
