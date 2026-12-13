@@ -1,0 +1,14 @@
+problem,yontem,girdi,p,derleyici,places,bind,sure_s,metrik_adi,metrik,dogru,makine,zaman
+kolektif_otegezegen,seri,G3-uzun.lcb,1,gcc-11.4,cores,close,6.699598,yildiz/s,0.149263,1,Elanur,2026-12-11T22:34:48
+kolektif_otegezegen,ic_dinamik,G3-uzun.lcb,1,gcc-11.4,cores,close,6.633658,yildiz/s,0.150746,1,Elanur,2026-12-11T22:35:28
+kolektif_otegezegen,ic_detrend,G3-uzun.lcb,1,gcc-11.4,cores,close,6.865729,yildiz/s,0.145651,1,Elanur,2026-12-11T22:36:09
+kolektif_otegezegen,ic_dinamik,G3-uzun.lcb,2,gcc-11.4,cores,close,4.092554,yildiz/s,0.244346,1,Elanur,2026-12-11T22:36:34
+kolektif_otegezegen,ic_detrend,G3-uzun.lcb,2,gcc-11.4,cores,close,3.940877,yildiz/s,0.253751,1,Elanur,2026-12-11T22:36:58
+kolektif_otegezegen,ic_dinamik,G3-uzun.lcb,4,gcc-11.4,cores,close,2.506271,yildiz/s,0.398999,1,Elanur,2026-12-11T22:37:13
+kolektif_otegezegen,ic_detrend,G3-uzun.lcb,4,gcc-11.4,cores,close,2.404767,yildiz/s,0.415841,1,Elanur,2026-12-11T22:37:27
+kolektif_otegezegen,ic_dinamik,G3-uzun.lcb,6,gcc-11.4,cores,close,1.955928,yildiz/s,0.511266,1,Elanur,2026-12-11T22:37:39
+kolektif_otegezegen,ic_detrend,G3-uzun.lcb,6,gcc-11.4,cores,close,1.762049,yildiz/s,0.567521,1,Elanur,2026-12-11T22:37:49
+kolektif_otegezegen,ic_dinamik,G3-uzun.lcb,8,gcc-11.4,cores,close,1.724551,yildiz/s,0.579861,1,Elanur,2026-12-11T22:38:00
+kolektif_otegezegen,ic_detrend,G3-uzun.lcb,8,gcc-11.4,cores,close,1.622063,yildiz/s,0.616499,1,Elanur,2026-12-11T22:38:09
+kolektif_otegezegen,ic_dinamik,G3-uzun.lcb,12,gcc-11.4,cores,close,1.664978,yildiz/s,0.600608,1,Elanur,2026-12-11T22:38:19
+kolektif_otegezegen,ic_detrend,G3-uzun.lcb,12,gcc-11.4,cores,close,1.523177,yildiz/s,0.656522,1,Elanur,2026-12-11T22:38:28
