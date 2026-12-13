@@ -643,13 +643,18 @@ static void isle_lpt(Is *is)
  * çok yıldızlı girdide (G1) yıldızlar, tek büyük yıldızlı girdide (G3) periyot blokları,
  * karışık girdide (G2) ikisi birlikte thread'lere dağılır. */
 
-/* taskloop blok boyu (periyot sayısı). Adaylar 16, 64, 256 yerelde ölçülür; ölçümde
- * -DZ4_GRAINSIZE=... ile verilir, seçilen değer buraya varsayılan olarak yazılır. */
-#ifndef Z4_GRAINSIZE
-#  define Z4_GRAINSIZE 64
+/* Yıldız başına taskloop task sayısı = Z4_GOREV_KATSAYI × takım boyu.
+ * Sabit grainsize kullanılmaz: libgomp (GCC 13, libgomp/taskloop.c GOMP_taskloop) takımdaki
+ * task sayısı ile üretilecek task sayısının toplamı 64 × takım boyunu aşarsa bütün blokları
+ * onları üreten thread'de sırayla çalıştırır. grainsize(64) G3'te (nf = 51172) 799 task üretir
+ * ve p <= 12'de periyot döngüsü fiilen seri kalır; libomp'ta bu sınır yoktur. Task sayısını
+ * takım boyuna bağlamak eşiğin altında kalmayı ve her thread'e birkaç blok düşmesini sağlar.
+ * Adaylar 4, 8, 16 yerelde ölçülür (-DZ4_GOREV_KATSAYI=...); seçilen değer varsayılan olur. */
+#ifndef Z4_GOREV_KATSAYI
+#  define Z4_GOREV_KATSAYI 8
 #endif
-#if Z4_GRAINSIZE < 1
-#  error "Z4_GRAINSIZE en az 1 olmalı (taskloop grainsize pozitif tamsayı ister)"
+#if Z4_GOREV_KATSAYI < 1
+#  error "Z4_GOREV_KATSAYI en az 1 olmalı (taskloop num_tasks pozitif tamsayı ister)"
 #endif
 
 /* Ham tabana eklenen pay (kutu sayısı): onbin kutu ortalaması aldığından işlenmiş eğrinin uç
@@ -714,7 +719,8 @@ static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *d
      * -Wsign-compare uyarısı üretir. nf >= 1'dir (egri_yeterli); gövdedeki int k ile periyot
      * ifadesi yildiz_ara_seri'dekiyle aynı kalır. */
     const unsigned nf = (unsigned)sp.nf;
-    #pragma omp taskloop default(none) grainsize(Z4_GRAINSIZE) shared(sp, tt, x, m, a, tamponlar, nf)
+    #pragma omp taskloop default(none) num_tasks(Z4_GOREV_KATSAYI * omp_get_num_threads()) \
+        shared(sp, tt, x, m, a, tamponlar, nf)
     for (unsigned ku = 0; ku < nf; ku++) {
         const int k = (int)ku;
         Tampon *tb = &tamponlar[omp_get_thread_num()];
