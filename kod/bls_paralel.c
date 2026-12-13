@@ -25,6 +25,14 @@
 #include <omp.h>
 #include "bench.h"
 
+typedef struct {
+    double deger;
+    int indeks;
+} ArgMax;
+
+#pragma omp declare reduction(argmax : ArgMax : omp_out = (omp_in.deger > omp_out.deger || (omp_in.deger == omp_out.deger && omp_in.indeks < omp_out.indeks)) ? omp_in : omp_out) initializer(omp_priv = omp_orig)
+
+
 #ifndef YONTEM_ADI
 #define YONTEM_ADI "seri"
 #endif
@@ -306,12 +314,26 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     /* En iyi periyot = argmax SR (eşitlikte küçük k kazanır) ve SDE için ortalama/std.
      * TODO(OpenMP) [reduction]: toplamlar reduction(+:...), argmax için kullanıcı tanımlı
      * reduction (declare reduction) ya da thread-yerel en iyi + birleştirme. */
-    int k_en = 0;
+    
+    
     double top = 0.0, top2 = 0.0;
+    ArgMax en_iyi = {srd[0], 0};
+
+    #pragma omp parallel for reduction(+:top, top2) reduction(argmax:en_iyi)
     for (int k = 0; k < nf; k++) {
-        top += srd[k]; top2 += srd[k] * srd[k];
-        if (srd[k] > srd[k_en]) k_en = k;
+       top += srd[k];
+       top2 += srd[k] * srd[k];
+
+       if (srd[k] > en_iyi.deger ||
+         (srd[k] == en_iyi.deger && k < en_iyi.indeks)) {
+          en_iyi.deger = srd[k];
+          en_iyi.indeks = k;
+        }
     }
+
+    int k_en = en_iyi.indeks;
+
+
     double ort = top / nf, std = sqrt(fmax(top2 / nf - ort * ort, 1e-30));
 
     double P = 1.0 / (fmin * exp(k_en * lnadim));
@@ -338,8 +360,8 @@ static void hepsini_isle(void *arg)
     Is *is = arg;
     /* TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
      * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
-	#pragma omp parallel for schedule(runtime)  
-    for (int k = 0; k < is->m; k++)
+    #pragma omp parallel for schedule(runtime)
+     for (int k = 0; k < is->m; k++)
         yildiz_ara(&is->y[k], is->a, &is->c[k]);
 }
 
