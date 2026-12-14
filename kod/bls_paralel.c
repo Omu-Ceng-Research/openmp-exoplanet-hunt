@@ -563,44 +563,35 @@ static void hepsini_isle_taskloop(void *arg)
     }
 }
 
+/* ------------------------------------------------------------------ İ2: LPT sıralaması */
+/* Bir yıldızın maliyeti ~ nokta sayısı × deneme periyodu sayısı. izgara()'da frekans adımı
+ * kutu / (2 T) olduğundan periyot sayısı gözlem süresi T ile orantılıdır: maliyet ~ n × T. */
+typedef struct { int idx; double maliyet; } Maliyet;
 
-
-
-static long yildiz_maliyet(const Yildiz *y, const Ayar *a);
-static void yildizlari_lpt_sirala(const Yildiz *yildizlar, int m, const Ayar *a, int *lpt_indices)
+static double yildiz_maliyet(const Yildiz *y)
 {
-    typedef struct { int idx; long maliyet; } Maliyet;
-    Maliyet *maliyetler = malloc((size_t)m * sizeof(Maliyet));
-    if (!maliyetler) return;
-    
-    for (int i = 0; i < m; i++) {
-        maliyetler[i] = (Maliyet){ i, yildiz_maliyet(&yildizlar[i], a) };
-    }
-    
-    /* Azalan maliyet sıralaması (LPT) */
-    for (int i = 0; i < m - 1; i++) {
-        for (int j = i + 1; j < m; j++) {
-            if (maliyetler[j].maliyet > maliyetler[i].maliyet) {
-                long tmp_mal = maliyetler[i].maliyet;
-                int tmp_idx = maliyetler[i].idx;
-                maliyetler[i].maliyet = maliyetler[j].maliyet;
-                maliyetler[i].idx = maliyetler[j].idx;
-                maliyetler[j].maliyet = tmp_mal;
-                maliyetler[j].idx = tmp_idx;
-            }
-        }
-    }
-    
-    /* LPT indekslerini doldur (azalan maliyet sırası) */
-    for (int i = 0; i < m; i++) {
-        lpt_indices[i] = maliyetler[i].idx;
-    }
-    
-    free(maliyetler);
+    double T = y->n > 1 ? y->t[y->n - 1] - y->t[0] : 0.0;
+    return (double)y->n * T;
 }
 
-static long yildiz_maliyet(const Yildiz *y, const Ayar *a)
+/* Azalan maliyet; eşit maliyette dosya sırası (sonuç her koşuda aynı sırayı verir). */
+static int maliyet_karsilastir(const void *p, const void *q)
 {
-    int nf_tahmin = (int)ceil((1.0 / 0.5) / (0.5 * a->kutu_gun));
-    return (long)y->n * (long)nf_tahmin;
+    const Maliyet *a = p, *b = q;
+    if (a->maliyet != b->maliyet) return a->maliyet < b->maliyet ? 1 : -1;
+    return a->idx - b->idx;
 }
+
+/* sira[k]: k'ıncı dağıtılacak yıldızın indeksi (en pahalı önce). */
+static void yildizlari_lpt_sirala(const Yildiz *y, int m, int *sira)
+{
+    Maliyet *ml = malloc((size_t)m * sizeof *ml);
+    for (int i = 0; i < m; i++) ml[i] = (Maliyet){ i, yildiz_maliyet(&y[i]) };
+    qsort(ml, (size_t)m, sizeof *ml, maliyet_karsilastir);
+    for (int i = 0; i < m; i++) sira[i] = ml[i].idx;
+    free(ml);
+}
+
+
+
+
