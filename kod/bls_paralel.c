@@ -36,6 +36,9 @@ typedef struct {
 #ifndef YONTEM_ADI
 #define YONTEM_ADI "seri"
 #endif
+#ifndef Z2_ONLY
+#define Z2_ONLY 0
+#endif
 
 /* ------------------------------------------------------------------ veri yapıları */
 typedef struct {
@@ -278,13 +281,35 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
 
     /* TODO(OpenMP) [iç paralellik]: periyot döngüsünü paralelleştirin. Tampon her thread'e
      * özel olmalı (paralel bölgenin içinde ayırın). sr[k] her k için bağımsızdır. */
-    Tampon tb = { malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
-                  malloc((size_t)(nbmax + kmax + 2) * sizeof(double)) };
+
+
+	/* Z2: Ic periyot dongusunun paralellestirilmesi
+	 * Her thread kendi S ve C tamponlarini kullanir.
+	 */
+#pragma omp parallel if(Z2_ONLY)
+{
+    Tampon tb_thread = {
+	 malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
+         malloc((size_t)(nbmax + kmax + 2) * sizeof(double))
+    };
+
+    if (!tb_thread.S || !tb_thread.C) {
+	fprintf(stderr, "Thread tampnu ayrilmadi\n");
+	exit(EXIT_FAILURE);
+    }
+	#pragma omp for schedule(runtime)
     for (int k = 0; k < nf; k++) {
         double P = 1.0 / (fmin * exp(k * lnadim));
-        int j, d; double s, r;
-        sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tb, &j, &d, &s, &r));
+        int j, d;
+	double s, r;
+        
+	sr[k] = sqrt(bls_periyot(tt, x, m, P, a,
+				 &tb_thread, &j, &d, &s, &r));
     }
+    
+   free(tb_thread.S);
+   free(tb_thread.C);
+}
 
     /* Spektrum düzeltme: SR(P) uzun periyotlara doğru yükselir (daha çok faz denemesi, daha az
      * geçiş). Her SPEKTRUM_ADIM frekansta bir, ±SPEKTRUM_YARIM komşunun medyanı alınır; aradaki
@@ -319,7 +344,7 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     double top = 0.0, top2 = 0.0;
     ArgMax en_iyi = {srd[0], 0};
 
-    #pragma omp parallel for reduction(+:top, top2) reduction(argmax:en_iyi)
+    #pragma omp parallel for if(!Z2_ONLY) reduction(+:top, top2) reduction(argmax:en_iyi)
     for (int k = 0; k < nf; k++) {
        top += srd[k];
        top2 += srd[k] * srd[k];
@@ -338,7 +363,17 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
 
     double P = 1.0 / (fmin * exp(k_en * lnadim));
     int j, d; double s, r;
-    bls_periyot(tt, x, m, P, a, &tb, &j, &d, &s, &r);
+    /* En iyi periyodun son seri hesabi icin tampon */
+    Tampon tb = {
+	malloc((size_t)(nbmax + kmax + 2 ) * sizeof(double)),
+	malloc((size_t)(nbmax + kmax + 2 ) * sizeof(double))
+   };
+   if(!tb.S || !tb.C) {
+	fprintf(stderr, "Son BLS tamponu ayrilmadi\n");
+	exit(EXIT_FAILURE);
+   }
+
+bls_periyot(tt, x, m, P, a, &tb, &j, &d, &s, &r);
     if (j < 0) { j = 0; d = 0; }                     /* geçerli kutu yok (çok kısa eğri) */
     int kk = a->kutu_sure[d];
     c->periyot = P;
@@ -360,7 +395,7 @@ static void hepsini_isle(void *arg)
     Is *is = arg;
     /* TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
      * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
-    #pragma omp parallel for schedule(runtime)
+    #pragma omp parallel for schedule(runtime) if(!Z2_ONLY)
      for (int k = 0; k < is->m; k++)
         yildiz_ara(&is->y[k], is->a, &is->c[k]);
 }

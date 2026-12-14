@@ -1,0 +1,7 @@
+problem,yontem,girdi,p,derleyici,places,bind,sure_s,metrik_adi,metrik,dogru,makine,zaman
+kolektif_otegezegen,seri,G3-uzun.lcb,1,gcc-11.5,cores,close,5.096483,yildiz/s,0.196214,1,node1,2026-12-13T19:50:15
+kolektif_otegezegen,ic_dynamic_1,G3-uzun.lcb,2,gcc-11.5,cores,close,2.671600,yildiz/s,0.374308,1,node1,2026-12-13T19:51:39
+kolektif_otegezegen,ic_dynamic_8,G3-uzun.lcb,2,gcc-11.5,cores,close,2.667224,yildiz/s,0.374922,1,node1,2026-12-13T19:51:56
+kolektif_otegezegen,ic_dynamic_16,G3-uzun.lcb,2,gcc-11.5,cores,close,2.718336,yildiz/s,0.367872,1,node1,2026-12-13T19:52:12
+kolektif_otegezegen,ic_dynamic_32,G3-uzun.lcb,2,gcc-11.5,cores,close,2.659978,yildiz/s,0.375943,1,node1,2026-12-13T19:52:28
+kolektif_otegezegen,ic_dynamic_64,G3-uzun.lcb,2,gcc-11.5,cores,close,2.792023,yildiz/s,0.358163,1,node1,2026-12-13T19:52:45
