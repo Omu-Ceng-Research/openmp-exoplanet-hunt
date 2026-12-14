@@ -1,0 +1,4 @@
+problem,yontem,girdi,p,derleyici,places,bind,sure_s,metrik_adi,metrik,dogru,makine,zaman
+kolektif_otegezegen,ic_spektrum,G3-uzun.lcb,2,gcc-11.5,cores,close,2.716290,yildiz/s,0.368149,1,node1,2026-12-14T16:06:24
+kolektif_otegezegen,ic_spektrum_oncesi,G3-uzun.lcb,2,gcc-11.5,cores,close,2.784422,yildiz/s,0.359141,1,node1,2026-12-14T16:26:06
+kolektif_otegezegen,ic_spektrum,G3-uzun.lcb,2,gcc-11.5,cores,close,2.716871,yildiz/s,0.36807,1,node1,2026-12-14T16:26:30
