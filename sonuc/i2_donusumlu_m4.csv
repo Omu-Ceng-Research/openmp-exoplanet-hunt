@@ -1,0 +1,24 @@
+1,G2-karisik,[],0.766
+1,D-dogrulama,[],12.725
+1,G2-karisik,[--lpt],0.762
+1,D-dogrulama,[--lpt],13.107
+1,G2-karisik,[--dis],2.351
+1,D-dogrulama,[--dis],15.682
+1,G2-karisik,[--dis --lpt],2.351
+1,D-dogrulama,[--dis --lpt],19.297
+2,G2-karisik,[],0.772
+2,D-dogrulama,[],17.512
+2,G2-karisik,[--lpt],0.763
+2,D-dogrulama,[--lpt],17.234
+2,G2-karisik,[--dis],2.341
+2,D-dogrulama,[--dis],19.938
+2,G2-karisik,[--dis --lpt],2.340
+2,D-dogrulama,[--dis --lpt],19.085
+3,G2-karisik,[],0.791
+3,D-dogrulama,[],16.291
+3,G2-karisik,[--lpt],0.783
+3,D-dogrulama,[--lpt],16.451
+3,G2-karisik,[--dis],2.348
+3,D-dogrulama,[--dis],19.056
+3,G2-karisik,[--dis --lpt],2.348
+3,D-dogrulama,[--dis --lpt],18.547
