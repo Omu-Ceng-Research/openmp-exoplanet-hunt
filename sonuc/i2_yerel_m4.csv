@@ -1,0 +1,17 @@
+problem,yontem,girdi,p,derleyici,places,bind,sure_s,metrik_adi,metrik,dogru,makine,zaman
+kolektif_otegezegen,taskloop,G1-ffi.lcb,8,gcc-16.2,-,-,0.583367,yildiz/s,109.708,1,Mac.hgw.local,2026-12-14T15:16:27
+kolektif_otegezegen,taskloop,G2-karisik.lcb,8,gcc-16.2,-,-,0.763050,yildiz/s,10.4842,1,Mac.hgw.local,2026-12-14T15:16:31
+kolektif_otegezegen,taskloop,G3-uzun.lcb,8,gcc-16.2,-,-,0.430100,yildiz/s,2.32504,1,Mac.hgw.local,2026-12-14T15:16:34
+kolektif_otegezegen,taskloop,D-dogrulama.lcb,8,gcc-16.2,-,-,13.625959,yildiz/s,17.6134,1,Mac.hgw.local,2026-12-14T15:17:55
+kolektif_otegezegen,taskloop_lpt,G1-ffi.lcb,8,gcc-16.2,-,-,0.650798,yildiz/s,98.3408,1,Mac.hgw.local,2026-12-14T15:17:59
+kolektif_otegezegen,taskloop_lpt,G2-karisik.lcb,8,gcc-16.2,-,-,0.867832,yildiz/s,9.21837,1,Mac.hgw.local,2026-12-14T15:18:04
+kolektif_otegezegen,taskloop_lpt,G3-uzun.lcb,8,gcc-16.2,-,-,0.502436,yildiz/s,1.9903,1,Mac.hgw.local,2026-12-14T15:18:07
+kolektif_otegezegen,taskloop_lpt,D-dogrulama.lcb,8,gcc-16.2,-,-,16.237570,yildiz/s,14.7805,1,Mac.hgw.local,2026-12-14T15:19:41
+kolektif_otegezegen,dis_dinamik,G1-ffi.lcb,8,gcc-16.2,-,-,0.883947,yildiz/s,72.4025,1,Mac.hgw.local,2026-12-14T15:19:47
+kolektif_otegezegen,dis_dinamik,G2-karisik.lcb,8,gcc-16.2,-,-,2.517230,yildiz/s,3.1781,1,Mac.hgw.local,2026-12-14T15:20:02
+kolektif_otegezegen,dis_dinamik,G3-uzun.lcb,8,gcc-16.2,-,-,2.287863,yildiz/s,0.437089,1,Mac.hgw.local,2026-12-14T15:20:16
+kolektif_otegezegen,dis_dinamik,D-dogrulama.lcb,8,gcc-16.2,-,-,20.679330,yildiz/s,11.6058,1,Mac.hgw.local,2026-12-14T15:22:18
+kolektif_otegezegen,dis_lpt,G1-ffi.lcb,8,gcc-16.2,-,-,0.908479,yildiz/s,70.4474,1,Mac.hgw.local,2026-12-14T15:22:24
+kolektif_otegezegen,dis_lpt,G2-karisik.lcb,8,gcc-16.2,-,-,2.542619,yildiz/s,3.14636,1,Mac.hgw.local,2026-12-14T15:22:40
+kolektif_otegezegen,dis_lpt,G3-uzun.lcb,8,gcc-16.2,-,-,2.284463,yildiz/s,0.43774,1,Mac.hgw.local,2026-12-14T15:22:53
+kolektif_otegezegen,dis_lpt,D-dogrulama.lcb,8,gcc-16.2,-,-,20.953693,yildiz/s,11.4538,1,Mac.hgw.local,2026-12-14T15:24:57
