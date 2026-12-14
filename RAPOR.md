@@ -137,7 +137,7 @@ Paralel sürümün D kümesi çıktısı seri referansla yıldız yıldız karş
 
 ## 7. Tartışma
 
-[Karşılaşılan sorunlar, beklenmeyen sonuçlar ve daha fazla zaman olsaydı denenecekler.]
+Girdilerin darboğazları farklı olduğundan (G1'de çok sayıda kısa yıldız, G3'te tek uzun yıldız) tek düzeyli paralellik hiçbirinde yeterli olmamıştır. İç içe paralellik ise `omp_set_max_active_levels(2)` olmadan hata vermeden tek thread ile çalıştığından bu sorunun fark edilmesi zaman almıştır. Kişisel bilgisayarlardaki ölçümler aynı girdide ısınmaya bağlı belirgin oynamalar göstermiştir; bu nedenle tablolardaki süreler yalnızca sunucuda alınmış, kişisel bilgisayar ölçümleri yalnızca geliştirme sırasındaki karşılaştırmalar için kullanılmıştır. Beklenmeyen sonuçlardan ilki, İ1'in ilk sürümünün sık örneklenmiş eğrilerde yavaşlamasıdır. İkincisi, LPT ve chunk boyutunun süreyi ölçülebilir biçimde değiştirmemesidir; iç paralellik yükü zaten dengelemektedir. D kümesinde aktif yıldızlardaki geri bulma oranı sessiz yıldızlardakinden belirgin biçimde düşüktür; kayan medyan, yıldız aktivitesinin değişimini tam olarak temizleyememektedir. Daha fazla zaman olsaydı aktif yıldızlar için daha kısa bir detrend penceresi, GCC ile Clang arasındaki vektörleşme farkının incelenmesi ve kayan medyanın artımlı hesaplanması denenirdi.
 
 ## 8. Görev dağılımı
 
@@ -146,8 +146,8 @@ Paralel sürümün D kümesi çıktısı seri referansla yıldız yıldız karş
 | Öğrenci (ad, no: ilk 2 ve son 3 hane, ör. 23\*\*\*490) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
 |---|---|---|
 | Rasha Muhammed Ali, 22\*\*\*010 | Z1, İ2, Z4 | |
-| Elanur Demircioğlu, 22\*\*\*354 | Z2, Z3, İ4, Z4 | |
-| Elif Duru Eken, 23\*\*\*507 | İ1, İ2, İ3, İ5 | |
+| Elanur Demircioğlu, 22\*\*\*354 | Z2, Z3, İ4, Z4 | Gerçek veri (grup09.lcb) indirme, Clang testi |
+| Elif Duru Eken, 23\*\*\*507 | İ1, İ2, İ3, İ5 | Sınıf provası (sentetik grup 09 dilimi), D kümesi doğrulama |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
 
