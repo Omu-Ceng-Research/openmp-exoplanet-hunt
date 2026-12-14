@@ -1,0 +1,14 @@
+bls_paralel.c:220:5: missed: statement clobbers memory: __builtin_memset (C_126, 0, _8);
+bls_paralel.c:230:23: optimized: loop vectorized using 16 byte vectors and unroll factor 4
+bls_paralel.c:242:27: missed: couldn't vectorize loop
+bls_paralel.c:242:27: missed: not vectorized: unsupported control flow in loop.
+bls_paralel.c:251:23: optimized:  loop versioned for vectorization because of possible aliasing
+bls_paralel.c:251:23: optimized: loop vectorized using 16 byte vectors and unroll factor 2
+bls_paralel.c:252:23: missed: couldn't vectorize loop
+bls_paralel.c:252:53: missed: not vectorized, possible dependence between data-refs *_53 and *_50
+bls_paralel.c:257:23: missed: couldn't vectorize loop
+bls_paralel.c:257:23: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:264:17: optimized: loop vectorized using 16 byte vectors and unroll factor 4
+bls_paralel.c:266:28: optimized: loop vectorized using 16 byte vectors and unroll factor 4
+bls_paralel.c:274:29: missed: couldn't vectorize loop
+bls_paralel.c:274:29: missed: not vectorized: unsupported control flow in loop.
