@@ -106,11 +106,11 @@
 
 | Sürüm | S/N 5–10 | S/N 10–15 | S/N 15–25 | Tümü | Yanlış alarm | Süre (s), p = P_fiz |
 |---|---|---|---|---|---|---|
-| Seri referans | | | | | | — |
-| Paralel (son strateji) | | | | | | |
-| Paralel + `--onbin 10` (İ3) | | | | | | |
+| Seri referans | 0,44 | 0,86 | 0,85 | 0,77 | 1/70 | — |
+| Paralel (son strateji) | 0,44 | 0,86 | 0,85 | 0,77 | 1/70 | |
+| Paralel + `--onbin 10` (İ3) | 0,44 | 0,86 | 0,85 | 0,77 | 1/70 | |
 
-[Paralel sürümün seri sürümle aynı adayları verip vermediği; `--onbin` kullanıldıysa geri bulmadaki değişim.]
+Paralel sürümün D kümesi çıktısı seri referansla yıldız yıldız karşılaştırılmış ve 240 yıldızın tamamında uyumlu bulunmuştur (`degerlendir.py --ref`, `dogru=1`); bu nedenle geri bulma oranları ve yanlış alarm sayısı seri sürümle aynıdır. `--onbin 10` ile nokta sayısı belirgin biçimde azalmasına karşın bazı yıldızlarda bulunan periyot değişmiş, ancak bu yıldızların hiçbiri enjekte edilmiş bir gezegen değildir ya da zaten bulunamayan sığ sinyallerdir; geri bulma oranları ve yanlış alarm sayısı değişmemiştir. Paralel çıktı `sonuc/D_adaylar.csv` dosyasındadır.
 
 ## 6. Gerçek veri sonucu
 
