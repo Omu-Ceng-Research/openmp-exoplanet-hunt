@@ -430,6 +430,16 @@ static void hepsini_isle(void *arg)
     }
 }
 
+/* Z2 stratejisi (yalnız iç paralellik). --ic ile seçilir (Tablo 2 "İç (periyot)" sütunu):
+ * yıldızlar sırayla işlenir, her yıldızın periyot döngüsü yildiz_ara içindeki paralel
+ * bölgeyle tüm thread'lere bölünür. */
+static void hepsini_isle_ic(void *arg)
+{
+    Is *is = arg;
+    for (int k = 0; k < is->m; k++)
+        yildiz_ara(&is->y[k], is->a, &is->c[k]);
+}
+
 
 /* ------------------------------------------------------------------ çıktı ve karşılaştırma */
 static void csv_yaz(const char *yol, const Aday *c, int m)
@@ -489,14 +499,15 @@ static void kullanim(const char *p)
        "  --ref DOSYA     sonucu referans CSV ile karşılaştır (dogru sütunu)\n"
         "  --lpt           yıldızları tahmini maliyete (n × T) göre azalan sırada dağıt (İ2)\n"
         "  --dis           yalnız dış paralellik (Z1, dynamic,1); varsayılan taskloop (Z4)\n"
-        "                  (--dis ile OMP_SCHEDULE=static verilirse static dağıtım, İ5)\n", p);
+        "                  (--dis ile OMP_SCHEDULE=static verilirse static dağıtım, İ5)\n"
+        "  --ic            yalnız iç paralellik (Z2): yıldızlar sırayla, periyot döngüsü paralel\n", p);
     exit(1);
 }
 
 int main(int argc, char **argv)
 {
     const char *giris = NULL, *cikis = NULL, *ref = NULL;
-     int olc = 0, lpt = 0, dis = 0;
+    int olc = 0, lpt = 0, dis = 0, ic = 0;
     Ayar a = { .pmin = 0.5, .pmax = 13.0, .kutu_gun = 15.0 / 1440, .detrend_gun = 0.75,
                .onbin_gun = 0.0, .qmax = 0.15 };
     for (int i = 1; i < argc; i++) {
@@ -511,9 +522,10 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--olc")) olc = 1;
         else if (!strcmp(argv[i], "--lpt")) lpt = 1;
         else if (!strcmp(argv[i], "--dis")) dis = 1;
+        else if (!strcmp(argv[i], "--ic")) ic = 1;
         else kullanim(argv[0]);
     }
-    if (!giris || !cikis) kullanim(argv[0]);
+    if (!giris || !cikis || (dis && ic)) kullanim(argv[0]);
 
     /* Süre ızgarası: 1, 1,5, 2, 3, 4,5, 6 saat (kutu sayısına yuvarlanır, artan sırada). */
     const double saat[] = { 1.0, 1.5, 2.0, 3.0, 4.5, 6.0 };
@@ -542,9 +554,9 @@ int main(int argc, char **argv)
     Is is = { y, m, &a, c, sira };
 
     /* Varsayılan: Z4 (taskloop + iç içe paralellik). --dis: yalnız dış parallel for (Z1),
-     * iç paralel bölge tek thread ile çalışır. */
-    void (*isle)(void *) = dis ? hepsini_isle : hepsini_isle_taskloop;
-    omp_set_max_active_levels(dis ? 1 : 2);
+     * iç paralel bölge tek thread ile çalışır. --ic: yalnız iç paralellik (Z2). */
+    void (*isle)(void *) = dis ? hepsini_isle : ic ? hepsini_isle_ic : hepsini_isle_taskloop;
+    omp_set_max_active_levels(dis || ic ? 1 : 2);
     /* İ5: dış döngü schedule(runtime) kullanır. OMP_SCHEDULE verilmemişse önceki davranış
      * (dynamic,1) korunur. */
     if (!getenv("OMP_SCHEDULE")) omp_set_schedule(omp_sched_dynamic, 1);
