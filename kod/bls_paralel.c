@@ -420,8 +420,10 @@ static void hepsini_isle(void *arg)
 {
     Is *is = arg;
     /* TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
-     * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
-    #pragma omp parallel for schedule(dynamic, 1)
+     * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule?
+     * İ5: schedule(runtime). Varsayılan dynamic,1 (main'de ayarlanır); OMP_SCHEDULE=static
+     * verilirse yeniden derlemeden static ile karşılaştırılabilir. */
+    #pragma omp parallel for schedule(runtime)
     for (int k = 0; k < is->m; k++) {
         int i = is->sira ? is->sira[k] : k;            
         yildiz_ara(&is->y[i], is->a, &is->c[i]);
@@ -486,7 +488,8 @@ static void kullanim(const char *p)
         "  --olc           bench.h ile ölç (1 ısınma + 5 tekrar), BENCH_CSV'ye kaydet\n"
        "  --ref DOSYA     sonucu referans CSV ile karşılaştır (dogru sütunu)\n"
         "  --lpt           yıldızları tahmini maliyete (n × T) göre azalan sırada dağıt (İ2)\n"
-        "  --dis           yalnız dış paralellik (Z1, dynamic,1); varsayılan taskloop (Z4)\n", p);
+        "  --dis           yalnız dış paralellik (Z1, dynamic,1); varsayılan taskloop (Z4)\n"
+        "                  (--dis ile OMP_SCHEDULE=static verilirse static dağıtım, İ5)\n", p);
     exit(1);
 }
 
@@ -542,6 +545,9 @@ int main(int argc, char **argv)
      * iç paralel bölge tek thread ile çalışır. */
     void (*isle)(void *) = dis ? hepsini_isle : hepsini_isle_taskloop;
     omp_set_max_active_levels(dis ? 1 : 2);
+    /* İ5: dış döngü schedule(runtime) kullanır. OMP_SCHEDULE verilmemişse önceki davranış
+     * (dynamic,1) korunur. */
+    if (!getenv("OMP_SCHEDULE")) omp_set_schedule(omp_sched_dynamic, 1);
     double sure;
     if (olc) {
         sure = bench_olc(isle, &is);
