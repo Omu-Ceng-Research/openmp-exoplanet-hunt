@@ -318,9 +318,18 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     int na = (nf - 1) / SPEKTRUM_ADIM + 1;
     double *med = malloc((size_t)na * sizeof(double));
     double *srd = malloc((size_t)nf * sizeof(double));
+
+    #pragma omp parallel if(Z2_ONLY)
     {
         double *tp = malloc((2 * SPEKTRUM_YARIM + 1) * sizeof(double));
-        for (int q = 0; q < na; q++) {
+
+	if(!tp) {
+	   fprintf(stderr, "Spektrum tamponu ayrilmadi\n");
+	   exit(EXIT_FAILURE);
+	}
+
+	#pragma omp for schedule(static)
+	for (int q = 0; q < na; q++) {
             int k = q * SPEKTRUM_ADIM;
             int lo = k - SPEKTRUM_YARIM < 0 ? 0 : k - SPEKTRUM_YARIM;
             int hi = k + SPEKTRUM_YARIM >= nf ? nf - 1 : k + SPEKTRUM_YARIM;
