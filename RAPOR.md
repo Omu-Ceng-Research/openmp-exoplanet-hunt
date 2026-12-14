@@ -147,8 +147,17 @@ Paralel sürümün D kümesi çıktısı seri referansla yıldız yıldız karş
 |---|---|---|
 | Rasha Muhammed Ali, 22\*\*\*010 | Z1, İ2, Z4 | |
 | Elanur Demircioğlu, 22\*\*\*354 | Z2, Z3, İ4, Z4 | |
-| Elif Duru Eken, 23\*\*\*507 | İ1, İ3, İ5 | |
+| Elif Duru Eken, 23\*\*\*507 | İ1, İ2, İ3, İ5 | |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
 
-[Hazır koddan ya da yapay zekâ araçlarından alınan her parça burada belirtilmelidir: hangi dosya, hangi kısım, hangi araç. Kullanılmadıysa "Kullanılmamıştır." yazılmalıdır.]
+**Hazır kod.** `kod/bls_seri.c` (BLS çekirdeği, detrend, SDE, aday özellikleri), `ortak/bench.h`,
+`kod/Makefile` ve `kod/*.py` araçları ders deposundan alınmıştır. `kod/bls_paralel.c`, `bls_seri.c`
+kopyalanarak oluşturulmuştur; grup tarafından eklenen kısımlar OpenMP yönergeleri (Z1–Z4), İ1'deki
+katlama/tarama döngüsü değişiklikleri, İ2'deki LPT sıralaması ve `--lpt`/`--dis` seçenekleri ile
+İ4'teki ikili aramalı detrend'dir. BLS için hazır kütüphane (lightkurve, astropy vb.) kullanılmamıştır.
+**Yapay zekâ.**
+- Elanur Demircioğlu: Claude (Claude Code). Z2, Z3 ve İ4 kodunda hata ayıklama, OpenMP
+  kavramlarının açıklanması, git komutları.
+- Rasha Muhammed Ali: Claude. Z1 ve Z4 kodu, Z4 strateji karşılaştırma betikleri, hata ayıklama ve git komutları.
+- Elif Duru Eken: Claude (Claude Code). İ1, İ2 ve İ5 kodunda hata ayıklama; İ1–İ3 rapor paragraflarının taslakları; ölçüm sonuçlarının yorumlanması ve git komutları. Ölçüm ve doğruluk kontrolleri öğrenci tarafından yapılmıştır.
