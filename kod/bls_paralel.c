@@ -40,6 +40,17 @@ typedef struct {
 #define Z2_ONLY 0
 #endif
 
+/* I1 SIMD secenekleri:
+ * 0: SIMD optimizasyonlari kapali
+ * 1: Faz/kutu hesaplamasi SIMD
+ * 2: Faz/kutu hesaplamasi + maksimum guc indirgemesi SIMD
+ * GCC 11.5 ortaminda vektorlestirme icin -fno-trapping-math kullanildi.
+ */
+#ifndef SIMD
+#define SIMD 0
+#endif
+
+
 /* ------------------------------------------------------------------ veri yapıları */
 typedef struct {
     int64_t tic;
@@ -194,13 +205,9 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     memset(S, 0, (size_t)(nb + kmax + 1) * sizeof(double));
     memset(C, 0, (size_t)(nb + kmax + 1) * sizeof(double));
 
-    /* Katlama: her nokta bir faz kutusuna eklenir.
-     * TODO(OpenMP) [simd]: faz/kutu indeksini ayrı bir döngüde #pragma omp simd ile hesaplayın;
-     * saçılımlı toplama (S[b] += ...) ayrı döngüde kalsın. */
-#ifndef SIMD
-#define SIMD 0
-#endif
-
+    /* I1: Faz/kutu indeksleri SIMD ile hesaplanir.
+     * Sacilimli toplama, veri bagimliligi nedeniyle ayri dongude yapilir.
+     * 1024 elemanli yerel tampon kullanilir. */
 #if SIMD
     int kutu[1024];
 
@@ -245,14 +252,65 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     for (int d = 0; d < a->nsure; d++) {
         int k = a->kutu_sure[d];
         if (k > a->qmax * nb) break;
-        /* TODO(OpenMP) [simd]: bu iç döngü dallanmasız yazılırsa vektörleşir (max indirgemesi). */
+        /* I1: Maksimum BLS gucu SIMD max indirgemesi ile hesaplanir.
+         * Ikinci geciste maksimum guce ait ilk gecerli kutu secilir.
+         * Esit guclerde onceki sure ve kutu onceligi korunmaya calisilir.
+         * Kayan nokta yuvarlamasi nedeniyle bit duzeyinde esdegerlik
+         * garanti edilmez. */
+#if SIMD >= 2
+        double yerel_max = 0.0;
+
+        /* I1: SIMD ile maksimum BLS gucunu bul */
+        #pragma omp simd reduction(max:yerel_max)
         for (int j = 0; j < nb; j++) {
-            double s = S[j + k] - S[j], r = C[j + k] - C[j];
-            if (s < 0.0 && r >= 3.0 && r < N) {
-                double q = r * (N - r);              /* bölme yalnız iyileşmede */
-                if (s * s > en * q) { en = s * s / q; *j_en = j; *d_en = d; *s_en = s; *r_en = r; }
+            double s = S[j + k] - S[j];
+            double r = C[j + k] - C[j];
+
+            int gecerli = (s < 0.0) & (r >= 3.0) & (r < N);
+
+            double q = gecerli ? r * (N - r) : 1.0;
+            double guc = gecerli ? s * s / q : 0.0;
+
+            yerel_max = guc > yerel_max ? guc : yerel_max;
+        }
+
+        /* Maksimum guce ait ilk kutuyu belirle */
+        if (yerel_max > en) {
+            for (int j = 0; j < nb; j++) {
+                double s = S[j + k] - S[j];
+                double r = C[j + k] - C[j];
+
+                if (s < 0.0 && r >= 3.0 && r < N) {
+                    double guc = s * s / (r * (N - r));
+
+                    if (guc == yerel_max) {
+                        en = guc;
+                        *j_en = j;
+                        *d_en = d;
+                        *s_en = s;
+                        *r_en = r;
+                        break;
+                    }
+                }
             }
         }
+#else
+        for (int j = 0; j < nb; j++) {
+            double s = S[j + k] - S[j], r = C[j + k] - C[j];
+
+            if (s < 0.0 && r >= 3.0 && r < N) {
+                double q = r * (N - r);
+
+                if (s * s > en * q) {
+                    en = s * s / q;
+                    *j_en = j;
+                    *d_en = d;
+                    *s_en = s;
+                    *r_en = r;
+                }
+            }
+        }
+#endif
     }
     return en;
 }
