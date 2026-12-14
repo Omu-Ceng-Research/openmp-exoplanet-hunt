@@ -191,7 +191,7 @@ static int onbin(double *tt, float *x, int m, double b)
 }
 
 /* ------------------------------------------------------------------ BLS çekirdeği */
-typedef struct { double *S, *C; int *idx; } Tampon;    /* katlanmış kutular + önek toplamları */
+typedef struct { double *S, *C; int *idx; } Tampon;    /* katlanmış kutular + önek toplamları + nokta başına kutu indeksi */
 /* argmax için değer indeks çifti*/
 typedef struct { double v; int k; } EnIyi;
 #pragma omp declare reduction(argmax : EnIyi : \
@@ -219,16 +219,22 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     memset(S, 0, (size_t)(nb + kmax + 1) * sizeof(double));
     memset(C, 0, (size_t)(nb + kmax + 1) * sizeof(double));
 
-    /* Katlama: her nokta bir faz kutusuna eklenir.
-     * TODO(OpenMP) [simd]: faz/kutu indeksini ayrı bir döngüde #pragma omp simd ile hesaplayın;
-     * saçılımlı toplama (S[b] += ...) ayrı döngüde kalsın. */
+   /* Katlama iki döngüde yapılır.
+     * (1) Faz ve kutu indeksi: her nokta bağımsızdır, simd ile vektörleşir.
+     *     if yerine koşullu ifade kullanılır (min işlemi, dallanma yok).
+     * (2) Saçılımlı toplama: aynı kutuya düşen noktalar çakışabildiği için vektörleşmez;
+     *     seri kalır. Toplama sırası (i = 0..m-1) seri kodla aynıdır. */
+    int *idx = tb->idx;
+    #pragma omp simd
     for (int i = 0; i < m; i++) {
         double u = (tt[i] - t_ref) * f;
         u -= floor(u);
         int b = (int)(u * nbf);
-        if (b >= nb) b = nb - 1;
-        S[b + 1] += x[i];
-        C[b + 1] += 1.0;
+        idx[i] = b < nb ? b : nb - 1;
+    }
+    for (int i = 0; i < m; i++) {
+        S[idx[i] + 1] += x[i];
+        C[idx[i] + 1] += 1.0;
     }
     /* Halka sarması için ilk kmax kutuyu sona kopyala, sonra önek toplamı al. */
     for (int b = 0; b < kmax; b++) { S[nb + 1 + b] = S[1 + b]; C[nb + 1 + b] = C[1 + b]; }
