@@ -515,9 +515,24 @@ static void spektrum_duzelt(Spektrum *sp)
     free(med);
 }
 
+
+
 /* En iyi periyot = argmax SR' (eşitlikte küçük k kazanır) ve SDE için toplamlar.
  * TODO(OpenMP) [reduction]: toplamlar reduction(+:...), argmax için kullanıcı tanımlı
  * reduction (declare reduction) ya da thread-yerel en iyi + birleştirme. */
+
+ /* Z3: argmax indirgemesi için (değer, indeks) çifti ve eşitlikte küçük k kuralı. */
+typedef struct {
+    double deger;
+    int indeks;
+} ArgMax;
+
+#pragma omp declare reduction(argmax_kucuk : ArgMax : \
+    omp_out = (omp_in.deger > omp_out.deger || \
+              (omp_in.deger == omp_out.deger && omp_in.indeks < omp_out.indeks)) \
+              ? omp_in : omp_out) \
+    initializer(omp_priv = { -INFINITY, 0 })
+
 static void en_iyi_bul(const double *srd, int nf, int *k_en_cikis, double *top_cikis,
                        double *top2_cikis)
 {
@@ -637,9 +652,102 @@ static void isle_dis(Is *is)
 
 /* Z2 + Z3: iç döngü (yıldızlar sırayla, her yıldızın periyot döngüsü paralel).
  * TODO(OpenMP) [iç paralellik]: yildiz_ara_ic yazılıp burada çağrılacak. */
+
+#ifndef IC_CHUNK
+#  define IC_CHUNK 32
+#endif
+
+/* Z2 + Z3: tek yıldızın periyot döngüsünü ve argmax/SDE indirgemesini paralelleştirir.
+ * Tamponlar (S, C) paralel bölge içinde thread başına bir kez ayrılır.
+ * Kutu sayısı nb periyotla büyüdüğünden iterasyon yükü azalan sıradadır; dynamic,IC_CHUNK
+ * yük dengesi ile zamanlama maliyeti arasında denge kurar. */
+static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri)
+{
+    if (y->gecersiz) { aday_kimlik(y, 0, c); return; }
+    double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
+    float *x = bellek_ayir((size_t)y->n, sizeof(float), "detrend akıları");
+    int m = yildiz_hazirla(y, a, tt, x, c);
+    if (!egri_yeterli(tt, m, a)) { free(tt); free(x); return; }
+
+    Spektrum sp;
+    spektrum_hazirla(&sp, tt, m, a);
+
+    const size_t tb_boy = (size_t)sp.nbmax + (size_t)sp.kmax + 2;
+    const int nf = sp.nf;
+    const int na = (nf - 1) / SPEKTRUM_ADIM + 1;
+    double *med = bellek_ayir((size_t)na, sizeof(double), "spektrum medyanları");
+
+    ArgMax en_iyi = { -INFINITY, 0 };
+    double top = 0.0, top2 = 0.0;
+
+    #pragma omp parallel default(none) \
+        shared(sp, tt, x, m, a, tb_boy, nf, na, med, en_iyi, top, top2, c)
+    {
+        Tampon tb = {
+            bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S"),
+            bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C")
+        };
+
+        /* Z2: periyot döngüsü (her SR(P_k) seri yolla aynı işlem sırasıyla hesaplanır) */
+        #pragma omp for schedule(dynamic, IC_CHUNK)
+        for (int k = 0; k < nf; k++) {
+            double P = 1.0 / (sp.fmin * exp(k * sp.lnadim));
+            int j, d; double s, r;
+            sp.sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tb, &j, &d, &s, &r));
+        }
+
+        /* Spektrum düzeltme: her thread kendi medyan tamponunu kullanır */
+        double *tp = bellek_ayir(2 * SPEKTRUM_YARIM + 1, sizeof(double), "medyan tamponu");
+        #pragma omp for schedule(static)
+        for (int q = 0; q < na; q++) {
+            int k = q * SPEKTRUM_ADIM;
+            int lo = k - SPEKTRUM_YARIM < 0 ? 0 : k - SPEKTRUM_YARIM;
+            int hi = k + SPEKTRUM_YARIM >= nf ? nf - 1 : k + SPEKTRUM_YARIM;
+            memcpy(tp, sp.sr + lo, (size_t)(hi - lo + 1) * sizeof(double));
+            med[q] = secim_d(tp, hi - lo + 1, (hi - lo + 1) / 2);
+        }
+        free(tp);
+
+        #pragma omp for schedule(static)
+        for (int k = 0; k < nf; k++) {
+            int q = k / SPEKTRUM_ADIM;
+            double w = (double)(k - q * SPEKTRUM_ADIM) / SPEKTRUM_ADIM;
+            sp.srd[k] = sp.sr[k] - (q + 1 < na ? (1.0 - w) * med[q] + w * med[q + 1] : med[q]);
+        }
+
+        /* Z3: SDE toplamları (+) ve argmax (declare reduction) */
+        #pragma omp for schedule(static) reduction(+:top, top2) reduction(argmax_kucuk:en_iyi)
+        for (int k = 0; k < nf; k++) {
+            double v = sp.srd[k];
+            top += v;
+            top2 += v * v;
+            ArgMax aday = { v, k };
+            if (aday.deger > en_iyi.deger ||
+               (aday.deger == en_iyi.deger && aday.indeks < en_iyi.indeks)) {
+                en_iyi = aday;
+            }
+        }
+
+        /* En iyi periyotta son BLS çağrısı tek thread'de (thread 0) yapılır */
+        #pragma omp master
+        {
+            yildiz_bitir(tt, x, m, a, &tb, &sp, en_iyi.indeks, top, top2, c);
+        }
+
+        free(tb.S);
+        free(tb.C);
+    }
+
+    free(med);
+    spektrum_teslim(&sp, dokum_yeri);
+    free(tt);
+    free(x);
+}
+
 static void isle_ic(Is *is)
 {
-    isle_seri(is);
+    for (int k = 0; k < is->m; k++)
+        yildiz_ara_ic(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k));
 }
 
 /* İ2: LPT sıralaması (yıldızlar tahmini maliyete göre azalan sırada, dynamic,1).
