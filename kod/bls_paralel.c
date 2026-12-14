@@ -52,6 +52,9 @@ enum { STR_SERI, STR_DIS, STR_IC, STR_LPT, STR_Z4_TASK, STR_Z4_IC_ICE };
 #  define STRATEJI STR_IC
 #elif defined(YONTEM_lpt)
 #  define STRATEJI STR_LPT
+#elif defined(YONTEM_lpt_tarama)
+#  define STRATEJI STR_LPT
+#  define LPT_ANAHTAR_TARAMA
 #elif defined(YONTEM_z4_task)
 #  define STRATEJI STR_Z4_TASK
 #elif defined(YONTEM_z4_ic_ice)
@@ -646,16 +649,17 @@ static void isle_ic(Is *is)
  * En pahalı yıldızlar önce başlatılır; böylece büyük bir yıldız sona kalıp diğer thread'ler
  * boşta beklerken tek başına çalışmaz (liste zamanlaması, Graham'ın LPT kuralı).
  *
- * Maliyet anahtarı: README "n × T" önerir. Ölçüm (79 yıldız, G1+G2+G3+kucuk, seri yol) bunun
- * yalnız katlama işini saydığını gösterdi; her periyotta ayrıca kutu taraması yapılır ve bu iş
- * nokta sayısından bağımsızdır, periyotla büyür. Az noktalı yıldızlarda (G1, ~1.200 nokta)
- * sürenin %62'si taramadır. Bu yüzden varsayılan anahtar
- *     n × nf + tarama
- * nf: periyot sayısı (izgara_boyu), tarama: bütün periyot ve sürelerde taranan kutu sayısı,
- * aşağıdaki kapalı biçimle (bls_periyot'taki k <= qmax × nb sınırı dahil). İki terimin ölçülen
- * katsayıları neredeyse eşit çıktığından ağırlıksız toplanır. Yıldız başına süre tahmin hatası
- * ortalama %50'den %16'ya iner. -DLPT_ANAHTAR_README ile README'nin n × T anahtarı kullanılır;
- * G2 ve G3'te iki anahtar aynı sırayı verir, G1'de sıra kısmen farklıdır.
+ * Maliyet anahtarı yönteme göre seçilir:
+ *   YONTEM=lpt         README §4'teki n × T anahtarı (İ2'nin ana sonucu).
+ *   YONTEM=lpt_tarama  n × nf + tarama. README §2'deki maliyet ifadesine,
+ *                      n_periyot × (N + 6 nb), daha yakındır: n × T yalnız katlama işini sayar,
+ *                      her periyottaki kutu taraması ise nokta sayısından bağımsızdır ve
+ *                      periyotla büyür. nf: periyot sayısı (izgara_boyu); tarama: bütün periyot
+ *                      ve sürelerde taranan kutu sayısı, aşağıdaki kapalı biçimle
+ *                      (bls_periyot'taki k <= qmax × nb sınırı dahil).
+ * Anahtar ham verinin n'si ve tabanıyla, detrend ve --onbin öncesinde hesaplanır. --onbin
+ * açıkken katlama terimi büyür (ör. 2 dk kadans, 10 dk kutu ile ~5 kat); bu yalnız sırayı, yani
+ * hızı etkiler, sonucu değil.
  *
  * Sıralama yalnız başlatma sırasını değiştirir: her yıldız yine yildiz_ara_seri ile hesaplanır
  * ve sonucunu c[k]'ya yazar, bu yüzden sonuç seri sürümle bit düzeyinde aynıdır. Eşit maliyette
@@ -674,13 +678,14 @@ static double lpt_maliyet(const Yildiz *y, const Ayar *a)
     if (y->gecersiz || y->n < 2) return 0.0;               /* bu yıldızlar BLS'e girmez */
     const double taban = y->t[y->n - 1] - y->t[0];         /* zamanlar artan sırada */
     if (!(taban > 0.0)) return 0.0;
-#ifdef LPT_ANAHTAR_README
+#ifndef LPT_ANAHTAR_TARAMA
     (void)a;
     return (double)y->n * taban;
 #else
     double fmin, lnadim;
     const double nf = izgara_boyu(a, taban, &fmin, &lnadim);
-    if (!(nf >= 1.0)) return 0.0;                          /* egri_yeterli bu yıldızı atlar */
+    /* Böyle bir yıldızı büyük olasılıkla egri_yeterli atlar; yanılırsa yalnız sıra etkilenir. */
+    if (!(nf >= 1.0)) return 0.0;
     const double pmax = 1.0 / fmin;
     double tarama = 0.0;
     for (int d = 0; d < a->nsure; d++) {
@@ -696,13 +701,15 @@ static double lpt_maliyet(const Yildiz *y, const Ayar *a)
 static void isle_lpt(Is *is)
 {
     int m = is->m;
-    LptSira *sira = bellek_ayir(m > 0 ? (size_t)m : 1, sizeof *sira, "LPT sırası");
+    LptSira *sira = bellek_ayir((size_t)m, sizeof *sira, "LPT sırası");
     for (int k = 0; k < m; k++) {
         sira[k].maliyet = lpt_maliyet(&is->y[k], is->a);
         sira[k].k = k;
     }
     qsort(sira, (size_t)m, sizeof *sira, lpt_karsilastir);
 
+    /* sira, 0..m-1'in bir permütasyonudur: her c[k] ve döküm yeri tek iterasyonda yazılır,
+     * yarış yok. */
     #pragma omp parallel for default(none) shared(is, sira, m) schedule(dynamic, 1)
     for (int i = 0; i < m; i++) {
         const int k = sira[i].k;
