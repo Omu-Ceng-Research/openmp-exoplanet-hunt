@@ -191,7 +191,7 @@ static int onbin(double *tt, float *x, int m, double b)
 }
 
 /* ------------------------------------------------------------------ BLS çekirdeği */
-typedef struct { double *S, *C; } Tampon;    /* katlanmış kutular + önek toplamları */
+typedef struct { double *S, *C; int *idx; } Tampon;    /* katlanmış kutular + önek toplamları */
 /* argmax için değer indeks çifti*/
 typedef struct { double v; int k; } EnIyi;
 #pragma omp declare reduction(argmax : EnIyi : \
@@ -307,18 +307,20 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     /* TODO(OpenMP) [iç paralellik]: periyot döngüsünü paralelleştirin. Tampon her thread'e
      * özel olmalı (paralel bölgenin içinde ayırın). sr[k] her k için bağımsızdır. */
     Tampon tb = { malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
-                  malloc((size_t)(nbmax + kmax + 2) * sizeof(double)) };
+                  malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
+                  malloc((size_t)m * sizeof(int)) };
     #pragma omp parallel 
     {
         Tampon tbt = { malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
-                       malloc((size_t)(nbmax + kmax + 2) * sizeof(double)) };
+                       malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
+                       malloc((size_t)m * sizeof(int)) };
         #pragma omp for schedule(dynamic, CHUNK_IC)
         for (int k = 0; k < nf; k++) {
             double P = 1.0 / (fmin * exp(k * lnadim));
             int j, d; double s, r;
             sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tbt, &j, &d, &s, &r));
         }
-        free(tbt.S); free(tbt.C);
+        free(tbt.S); free(tbt.C); free(tbt.idx);
     }
 
     /* Spektrum düzeltme: SR(P) uzun periyotlara doğru yükselir (daha çok faz denemesi, daha az
@@ -375,7 +377,7 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     c->n_periyot = nf;
     ozellikler(tt, x, m, c);
 
-    free(tb.S); free(tb.C); free(sr); free(srd); free(tt); free(x);
+    free(tb.S); free(tb.C); free(tb.idx); free(sr); free(srd); free(tt); free(x);
 }
 
 /* ------------------------------------------------------------------ tüm paket */
