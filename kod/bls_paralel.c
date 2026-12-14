@@ -411,19 +411,23 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
 }
 
 /* ------------------------------------------------------------------ tüm paket */
-typedef struct { const Yildiz *y; int m; const Ayar *a; Aday *c; } Is;
+typedef struct { const Yildiz *y; int m; const Ayar *a; Aday *c; const int *sira; } Is;
 
 static void hepsini_isle_taskloop(void *arg);
-/* Z1 stratejisi (dış parallel for). Kullanılmıyor; Tablo 6 karşılaştırması için tutuluyor. */
-__attribute__((unused)) static void hepsini_isle(void *arg) 
+static void yildizlari_lpt_sirala(const Yildiz *y, int m, int *sira);
+/* Z1 stratejisi (dış parallel for). --dis ile seçilir (Tablo 6 karşılaştırması). */
+static void hepsini_isle(void *arg)
 {
     Is *is = arg;
     /* TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
      * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
     #pragma omp parallel for schedule(dynamic, 1)
-    for (int k = 0; k < is->m; k++)
-        yildiz_ara(&is->y[k], is->a, &is->c[k]);
+    for (int k = 0; k < is->m; k++) {
+        int i = is->sira ? is->sira[k] : k;            
+        yildiz_ara(&is->y[i], is->a, &is->c[i]);
+    }
 }
+
 
 /* ------------------------------------------------------------------ çıktı ve karşılaştırma */
 static void csv_yaz(const char *yol, const Aday *c, int m)
@@ -480,14 +484,16 @@ static void kullanim(const char *p)
         "  --detrend G     kayan medyan penceresi, gün (0.75)\n"
         "  --onbin DK      önceden binleme genişliği, dakika (0 = kapalı)\n"
         "  --olc           bench.h ile ölç (1 ısınma + 5 tekrar), BENCH_CSV'ye kaydet\n"
-        "  --ref DOSYA     sonucu referans CSV ile karşılaştır (dogru sütunu)\n", p);
+       "  --ref DOSYA     sonucu referans CSV ile karşılaştır (dogru sütunu)\n"
+        "  --lpt           yıldızları tahmini maliyete (n × T) göre azalan sırada dağıt (İ2)\n"
+        "  --dis           yalnız dış paralellik (Z1, dynamic,1); varsayılan taskloop (Z4)\n", p);
     exit(1);
 }
 
 int main(int argc, char **argv)
 {
     const char *giris = NULL, *cikis = NULL, *ref = NULL;
-    int olc = 0;
+     int olc = 0, lpt = 0, dis = 0;
     Ayar a = { .pmin = 0.5, .pmax = 13.0, .kutu_gun = 15.0 / 1440, .detrend_gun = 0.75,
                .onbin_gun = 0.0, .qmax = 0.15 };
     for (int i = 1; i < argc; i++) {
@@ -500,6 +506,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--detrend") && i + 1 < argc) a.detrend_gun = atof(argv[++i]);
         else if (!strcmp(argv[i], "--onbin") && i + 1 < argc) a.onbin_gun = atof(argv[++i]) / 1440;
         else if (!strcmp(argv[i], "--olc")) olc = 1;
+        else if (!strcmp(argv[i], "--lpt")) lpt = 1;
+        else if (!strcmp(argv[i], "--dis")) dis = 1;
         else kullanim(argv[0]);
     }
     if (!giris || !cikis) kullanim(argv[0]);
@@ -515,20 +523,31 @@ int main(int argc, char **argv)
 
     int m;
     Yildiz *y = paket_oku(giris, &m);
+    if (m <= 0) { fprintf(stderr, "%s: pakette yıldız yok\n", giris); return 1; }
     long long npt = 0;
     for (int k = 0; k < m; k++) npt += y[k].n;
     fprintf(stderr, "%s: %d yıldız, %lld nokta, p = %d\n", giris, m, npt, omp_get_max_threads());
 
     Aday *c = calloc(m, sizeof *c);
-    Is is = { y, m, &a, c };
-    /* Nested parallelism için (G3 tek yıldız için kritik) */
-    omp_set_max_active_levels(2);
+     /* İ2: --lpt verilirse yıldızlar tahmini maliyete (n × T) göre azalan sırada dağıtılır.
+     * Sıralama tek seferliktir ve ölçülen bölgenin dışındadır (birkaç yüz yıldız için ihmal edilebilir). */
+    int *sira = NULL;
+    if (lpt) {
+        sira = malloc((size_t)m * sizeof *sira);
+        yildizlari_lpt_sirala(y, m, sira);
+    }
+    Is is = { y, m, &a, c, sira };
+
+    /* Varsayılan: Z4 (taskloop + iç içe paralellik). --dis: yalnız dış parallel for (Z1),
+     * iç paralel bölge tek thread ile çalışır. */
+    void (*isle)(void *) = dis ? hepsini_isle : hepsini_isle_taskloop;
+    omp_set_max_active_levels(dis ? 1 : 2);
     double sure;
     if (olc) {
-        sure = bench_olc(hepsini_isle_taskloop, &is);
+        sure = bench_olc(isle, &is);
     } else {
         double t0 = omp_get_wtime();
-        hepsini_isle_taskloop(&is);
+        isle(&is);
         sure = omp_get_wtime() - t0;
     }
     csv_yaz(cikis, c, m);
@@ -541,7 +560,7 @@ int main(int argc, char **argv)
         bench_kaydet("kolektif_otegezegen", YONTEM_ADI, ad, sure, "yildiz/s", m / sure, dogru);
     }
     for (int k = 0; k < m; k++) { free(y[k].t); free(y[k].f); }
-    free(y); free(c);
+    free(y); free(c); free(sira);
     return dogru ? 0 : 2;
 }
 
@@ -556,51 +575,43 @@ static void hepsini_isle_taskloop(void *arg)
         #pragma omp single
         {
             #pragma omp taskloop grainsize(1)
-            for (int i = 0; i < n_yildiz; i++) {
+             for (int k = 0; k < n_yildiz; k++) {
+                int i = is->sira ? is->sira[k] : k;    
                 yildiz_ara(&is->y[i], is->a, &is->c[i]);
             }
         }
     }
 }
 
+/* ------------------------------------------------------------------ İ2: LPT sıralaması */
+/* Bir yıldızın maliyeti ~ nokta sayısı × deneme periyodu sayısı. izgara()'da frekans adımı
+ * kutu / (2 T) olduğundan periyot sayısı gözlem süresi T ile orantılıdır: maliyet ~ n × T. */
+typedef struct { int idx; double maliyet; } Maliyet;
 
-
-
-static long yildiz_maliyet(const Yildiz *y, const Ayar *a);
-static void yildizlari_lpt_sirala(const Yildiz *yildizlar, int m, const Ayar *a, int *lpt_indices)
+static double yildiz_maliyet(const Yildiz *y)
 {
-    typedef struct { int idx; long maliyet; } Maliyet;
-    Maliyet *maliyetler = malloc((size_t)m * sizeof(Maliyet));
-    if (!maliyetler) return;
-    
-    for (int i = 0; i < m; i++) {
-        maliyetler[i] = (Maliyet){ i, yildiz_maliyet(&yildizlar[i], a) };
-    }
-    
-    /* Azalan maliyet sıralaması (LPT) */
-    for (int i = 0; i < m - 1; i++) {
-        for (int j = i + 1; j < m; j++) {
-            if (maliyetler[j].maliyet > maliyetler[i].maliyet) {
-                long tmp_mal = maliyetler[i].maliyet;
-                int tmp_idx = maliyetler[i].idx;
-                maliyetler[i].maliyet = maliyetler[j].maliyet;
-                maliyetler[i].idx = maliyetler[j].idx;
-                maliyetler[j].maliyet = tmp_mal;
-                maliyetler[j].idx = tmp_idx;
-            }
-        }
-    }
-    
-    /* LPT indekslerini doldur (azalan maliyet sırası) */
-    for (int i = 0; i < m; i++) {
-        lpt_indices[i] = maliyetler[i].idx;
-    }
-    
-    free(maliyetler);
+    double T = y->n > 1 ? y->t[y->n - 1] - y->t[0] : 0.0;
+    return (double)y->n * T;
 }
 
-static long yildiz_maliyet(const Yildiz *y, const Ayar *a)
+/* Azalan maliyet; eşit maliyette dosya sırası (sonuç her koşuda aynı sırayı verir). */
+static int maliyet_karsilastir(const void *p, const void *q)
 {
-    int nf_tahmin = (int)ceil((1.0 / 0.5) / (0.5 * a->kutu_gun));
-    return (long)y->n * (long)nf_tahmin;
+    const Maliyet *a = p, *b = q;
+    if (a->maliyet != b->maliyet) return a->maliyet < b->maliyet ? 1 : -1;
+    return a->idx - b->idx;
 }
+
+/* sira[k]: k'ıncı dağıtılacak yıldızın indeksi (en pahalı önce). */
+static void yildizlari_lpt_sirala(const Yildiz *y, int m, int *sira)
+{
+    Maliyet *ml = malloc((size_t)m * sizeof *ml);
+    for (int i = 0; i < m; i++) ml[i] = (Maliyet){ i, yildiz_maliyet(&y[i]) };
+    qsort(ml, (size_t)m, sizeof *ml, maliyet_karsilastir);
+    for (int i = 0; i < m; i++) sira[i] = ml[i].idx;
+    free(ml);
+}
+
+
+
+
