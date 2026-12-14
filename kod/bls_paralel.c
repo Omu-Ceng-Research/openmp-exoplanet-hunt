@@ -389,15 +389,54 @@ bls_periyot(tt, x, m, P, a, &tb, &j, &d, &s, &r);
 
 /* ------------------------------------------------------------------ tüm paket */
 typedef struct { const Yildiz *y; int m; const Ayar *a; Aday *c; } Is;
+/* İ2: LPT sıralaması. -DLPT=1 ile derlenirse yıldızlar tahmini maliyete
+ * (n × T, T = gözlem süresi) göre azalan sırada dağıtılır. */
+#ifndef LPT
+#define LPT 0
+#endif
 
+#if LPT
+static const double *lpt_maliyet;   /* qsort karşılaştırıcısı için */
+
+static int lpt_karsilastir(const void *a, const void *b)
+{
+    int i = *(const int *)a, j = *(const int *)b;
+    if (lpt_maliyet[i] > lpt_maliyet[j]) return -1;   /* büyük maliyet önce */
+    if (lpt_maliyet[i] < lpt_maliyet[j]) return 1;
+    return i - j;                                     /* eşitse küçük indeks önce */
+}
+
+static void lpt_sirala(const Yildiz *y, int m, int *sira, double *maliyet)
+{
+    for (int k = 0; k < m; k++) {
+        double T = y[k].t[y[k].n - 1] - y[k].t[0];
+        maliyet[k] = (double)y[k].n * T;
+        sira[k] = k;
+    }
+    lpt_maliyet = maliyet;
+    qsort(sira, m, sizeof(int), lpt_karsilastir);
+}
+#endif
 static void hepsini_isle(void *arg)
 {
     Is *is = arg;
     /* TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
      * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
+	#if LPT
+    int *sira = malloc((size_t)is->m * sizeof(int));
+    double *maliyet = malloc((size_t)is->m * sizeof(double));
+    lpt_sirala(is->y, is->m, sira, maliyet);
+    #pragma omp parallel for schedule(runtime) if(!Z2_ONLY)
+    for (int i = 0; i < is->m; i++) {
+        int k = sira[i];
+        yildiz_ara(&is->y[k], is->a, &is->c[k]);
+    }
+    free(sira); free(maliyet);
+#else
     #pragma omp parallel for schedule(runtime) if(!Z2_ONLY)
      for (int k = 0; k < is->m; k++)
         yildiz_ara(&is->y[k], is->a, &is->c[k]);
+#endif 
 }
 
 /* ------------------------------------------------------------------ çıktı ve karşılaştırma */
