@@ -197,6 +197,32 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     /* Katlama: her nokta bir faz kutusuna eklenir.
      * TODO(OpenMP) [simd]: faz/kutu indeksini ayrı bir döngüde #pragma omp simd ile hesaplayın;
      * saçılımlı toplama (S[b] += ...) ayrı döngüde kalsın. */
+#ifndef SIMD
+#define SIMD 0
+#endif
+
+#if SIMD
+    int kutu[1024];
+
+    for (int bas = 0; bas < m; bas += 1024) {
+        int adet = m - bas < 1024 ? m - bas : 1024;
+
+        #pragma omp simd
+        for (int i = 0; i < adet; i++) {
+            double u = (tt[bas + i] - t_ref) * f;
+            u -= floor(u);
+            int b = (int)(u * nbf);
+            if (b >= nb) b = nb - 1;
+            kutu[i] = b;
+        }
+
+        for (int i = 0; i < adet; i++) {
+            int b = kutu[i];
+            S[b + 1] += x[bas + i];
+            C[b + 1] += 1.0;
+        }
+    }
+#else
     for (int i = 0; i < m; i++) {
         double u = (tt[i] - t_ref) * f;
         u -= floor(u);
@@ -205,6 +231,10 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
         S[b + 1] += x[i];
         C[b + 1] += 1.0;
     }
+#endif
+
+
+
     /* Halka sarması için ilk kmax kutuyu sona kopyala, sonra önek toplamı al. */
     for (int b = 0; b < kmax; b++) { S[nb + 1 + b] = S[1 + b]; C[nb + 1 + b] = C[1 + b]; }
     for (int b = 1; b <= nb + kmax; b++) { S[b] += S[b - 1]; C[b] += C[b - 1]; }
