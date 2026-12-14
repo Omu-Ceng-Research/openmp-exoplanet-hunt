@@ -1,0 +1,13 @@
+problem,yontem,girdi,p,derleyici,places,bind,sure_s,metrik_adi,metrik,dogru,makine,zaman
+kolektif_otegezegen,simd_oncesi,G1-ffi.lcb,8,gcc-16.2,-,-,0.793625,yildiz/s,80.6426,1,Mac.hgw.local,2026-12-14T13:50:17
+kolektif_otegezegen,simd_katlama,G1-ffi.lcb,8,gcc-16.2,-,-,0.746402,yildiz/s,85.7447,1,Mac.hgw.local,2026-12-14T13:50:22
+kolektif_otegezegen,simd_oncesi,G2-karisik.lcb,8,gcc-16.2,-,-,1.949960,yildiz/s,4.10265,1,Mac.hgw.local,2026-12-14T13:50:33
+kolektif_otegezegen,simd_katlama,G2-karisik.lcb,8,gcc-16.2,-,-,2.142272,yildiz/s,3.73435,1,Mac.hgw.local,2026-12-14T13:50:46
+kolektif_otegezegen,simd_oncesi,G3-uzun.lcb,8,gcc-16.2,-,-,1.212893,yildiz/s,0.824475,1,Mac.hgw.local,2026-12-14T13:50:53
+kolektif_otegezegen,simd_katlama,G3-uzun.lcb,8,gcc-16.2,-,-,1.339717,yildiz/s,0.746426,1,Mac.hgw.local,2026-12-14T13:51:01
+kolektif_otegezegen,simd_tarama,G1-ffi.lcb,8,gcc-16.2,-,-,0.568199,yildiz/s,112.637,1,Mac.hgw.local,2026-12-14T14:10:52
+kolektif_otegezegen,simd_tarama,G2-karisik.lcb,8,gcc-16.2,-,-,2.100206,yildiz/s,3.80915,1,Mac.hgw.local,2026-12-14T14:11:05
+kolektif_otegezegen,simd_tarama,G3-uzun.lcb,8,gcc-16.2,-,-,1.329974,yildiz/s,0.751894,1,Mac.hgw.local,2026-12-14T14:11:13
+kolektif_otegezegen,simd_yazmac,G1-ffi.lcb,8,gcc-16.2,-,-,0.580395,yildiz/s,110.27,1,Mac.hgw.local,2026-12-14T14:23:16
+kolektif_otegezegen,simd_yazmac,G2-karisik.lcb,8,gcc-16.2,-,-,0.755805,yildiz/s,10.5847,1,Mac.hgw.local,2026-12-14T14:23:20
+kolektif_otegezegen,simd_yazmac,G3-uzun.lcb,8,gcc-16.2,-,-,0.424642,yildiz/s,2.35492,1,Mac.hgw.local,2026-12-14T14:23:23

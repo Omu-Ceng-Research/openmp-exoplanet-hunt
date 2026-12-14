@@ -191,7 +191,7 @@ static int onbin(double *tt, float *x, int m, double b)
 }
 
 /* ------------------------------------------------------------------ BLS çekirdeği */
-typedef struct { double *S, *C; } Tampon;    /* katlanmış kutular + önek toplamları */
+typedef struct { double *S, *C; int *idx; } Tampon;    /* katlanmış kutular + önek toplamları + nokta başına kutu indeksi */
 /* argmax için değer indeks çifti*/
 typedef struct { double v; int k; } EnIyi;
 #pragma omp declare reduction(argmax : EnIyi : \
@@ -219,16 +219,33 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     memset(S, 0, (size_t)(nb + kmax + 1) * sizeof(double));
     memset(C, 0, (size_t)(nb + kmax + 1) * sizeof(double));
 
-    /* Katlama: her nokta bir faz kutusuna eklenir.
-     * TODO(OpenMP) [simd]: faz/kutu indeksini ayrı bir döngüde #pragma omp simd ile hesaplayın;
-     * saçılımlı toplama (S[b] += ...) ayrı döngüde kalsın. */
+   /* Katlama iki döngüde yapılır.
+     * (1) Faz ve kutu indeksi: her nokta bağımsızdır, simd ile vektörleşir.
+     *     if yerine koşullu ifade kullanılır (min işlemi, dallanma yok).
+     * (2) Saçılımlı toplama: aynı kutuya düşen noktalar çakışabildiği için vektörleşmez;
+     *     seri kalır. Toplama sırası (i = 0..m-1) seri kodla aynıdır. */
+    int *idx = tb->idx;
+    #pragma omp simd
     for (int i = 0; i < m; i++) {
         double u = (tt[i] - t_ref) * f;
         u -= floor(u);
         int b = (int)(u * nbf);
-        if (b >= nb) b = nb - 1;
-        S[b + 1] += x[i];
-        C[b + 1] += 1.0;
+        idx[i] = b < nb ? b : nb - 1;
+    }
+    
+    /* Art arda noktalar çoğunlukla aynı kutuya düşer (2 dk kadans, 15 dk kutu). S[b] += x
+     * belleğe yazıp hemen geri okuduğu için bağımlılık zinciri oluşur. Kutu değişmedikçe
+     * toplam yazmaçta tutulur; toplama sırası aynı kaldığından sonuç bit düzeyinde aynıdır. */
+    {
+        int bo = idx[0] + 1;
+        double as = S[bo], ac = C[bo];
+        for (int i = 0; i < m; i++) {
+            int b = idx[i] + 1;
+            if (b != bo) { S[bo] = as; C[bo] = ac; bo = b; as = S[b]; ac = C[b]; }
+            as += x[i];
+            ac += 1.0;
+        }
+        S[bo] = as; C[bo] = ac;
     }
     /* Halka sarması için ilk kmax kutuyu sona kopyala, sonra önek toplamı al. */
     for (int b = 0; b < kmax; b++) { S[nb + 1 + b] = S[1 + b]; C[nb + 1 + b] = C[1 + b]; }
@@ -240,8 +257,21 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     for (int d = 0; d < a->nsure; d++) {
         int k = a->kutu_sure[d];
         if (k > a->qmax * nb) break;
-        /* TODO(OpenMP) [simd]: bu iç döngü dallanmasız yazılırsa vektörleşir (max indirgemesi). */
+         /* (a) simd geçişi: döngü başındaki en'i geçebilen j'lerin aralığını bul (dalsız).
+         * en döngü boyunca yalnızca artar; bu yüzden başlangıçtaki en'i geçemeyen j
+         * sonradan da geçemez. Karşılaştırma seri kodla aynı ifadedir (s*s > en*q). */
+        int jlo = nb, jhi = -1;
+        #pragma omp simd reduction(min:jlo) reduction(max:jhi)
         for (int j = 0; j < nb; j++) {
+            double s = S[j + k] - S[j], r = C[j + k] - C[j];
+            double q = r * (N - r);
+            int aday = (s < 0.0) & (r >= 3.0) & (r < N) & (s * s > en * q);
+            jlo = aday && j < jlo ? j : jlo;
+            jhi = aday && j > jhi ? j : jhi;
+        }
+        /* (b) seri geçiş: orijinal döngü yalnızca [jlo, jhi] aralığında
+         * (eşitlikte küçük j kuralı ve sonuç bit düzeyinde korunur). */
+        for (int j = jlo; j <= jhi; j++) {
             double s = S[j + k] - S[j], r = C[j + k] - C[j];
             if (s < 0.0 && r >= 3.0 && r < N) {
                 double q = r * (N - r);              /* bölme yalnız iyileşmede */
@@ -307,18 +337,20 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     /* TODO(OpenMP) [iç paralellik]: periyot döngüsünü paralelleştirin. Tampon her thread'e
      * özel olmalı (paralel bölgenin içinde ayırın). sr[k] her k için bağımsızdır. */
     Tampon tb = { malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
-                  malloc((size_t)(nbmax + kmax + 2) * sizeof(double)) };
+                  malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
+                  malloc((size_t)m * sizeof(int)) };
     #pragma omp parallel 
     {
         Tampon tbt = { malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
-                       malloc((size_t)(nbmax + kmax + 2) * sizeof(double)) };
+                       malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
+                       malloc((size_t)m * sizeof(int)) };
         #pragma omp for schedule(dynamic, CHUNK_IC)
         for (int k = 0; k < nf; k++) {
             double P = 1.0 / (fmin * exp(k * lnadim));
             int j, d; double s, r;
             sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tbt, &j, &d, &s, &r));
         }
-        free(tbt.S); free(tbt.C);
+        free(tbt.S); free(tbt.C); free(tbt.idx);
     }
 
     /* Spektrum düzeltme: SR(P) uzun periyotlara doğru yükselir (daha çok faz denemesi, daha az
@@ -375,7 +407,7 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     c->n_periyot = nf;
     ozellikler(tt, x, m, c);
 
-    free(tb.S); free(tb.C); free(sr); free(srd); free(tt); free(x);
+    free(tb.S); free(tb.C); free(tb.idx); free(sr); free(srd); free(tt); free(x);
 }
 
 /* ------------------------------------------------------------------ tüm paket */
