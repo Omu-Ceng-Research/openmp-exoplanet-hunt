@@ -1,0 +1,9 @@
+problem,yontem,girdi,p,derleyici,places,bind,sure_s,metrik_adi,metrik,dogru,makine,zaman
+kolektif_otegezegen,taskloop,G1-ffi.lcb,8,gcc-16.2,-,-,0.576506,yildiz/s,111.014,1,Mac.hgw.local,2026-12-14T15:49:14
+kolektif_otegezegen,taskloop_onbin10,G1-ffi.lcb,8,gcc-16.2,-,-,0.575246,yildiz/s,111.257,1,Mac.hgw.local,2026-12-14T15:49:38
+kolektif_otegezegen,taskloop,G2-karisik.lcb,8,gcc-16.2,-,-,0.752232,yildiz/s,10.635,1,Mac.hgw.local,2026-12-14T15:50:02
+kolektif_otegezegen,taskloop_onbin10,G2-karisik.lcb,8,gcc-16.2,-,-,0.334459,yildiz/s,23.9192,1,Mac.hgw.local,2026-12-14T15:50:24
+kolektif_otegezegen,taskloop,G3-uzun.lcb,8,gcc-16.2,-,-,0.420276,yildiz/s,2.37939,1,Mac.hgw.local,2026-12-14T15:50:47
+kolektif_otegezegen,taskloop_onbin10,G3-uzun.lcb,8,gcc-16.2,-,-,0.137224,yildiz/s,7.28735,1,Mac.hgw.local,2026-12-14T15:51:08
+kolektif_otegezegen,taskloop,D-dogrulama.lcb,8,gcc-16.2,-,-,13.328962,yildiz/s,18.0059,1,Mac.hgw.local,2026-12-14T15:52:46
+kolektif_otegezegen,taskloop_onbin10,D-dogrulama.lcb,8,gcc-16.2,-,-,6.664577,yildiz/s,36.0113,1,Mac.hgw.local,2026-12-14T15:53:45

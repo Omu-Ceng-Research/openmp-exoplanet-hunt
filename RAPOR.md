@@ -23,11 +23,11 @@
 
 **Z4 - Strateji seçimi.** Üç strateji test edilmiştir: Sadece dış paralellik (Z1), sadece iç paralellik (Z2), iç içe paralellik (taskloop). Dış paralellik çok sayıda kısa yıldız içeren G1'de iyi ölçeklenmektedir. Ancak G3'te tek yıldız bulunduğundan yalnızca bir thread çalışmakta, G2'de ise 8 yıldızın maliyetleri çok farklı olduğundan en uzun yıldız toplam süreyi belirlemektedir. İç paralellik G3'te tek etkili yöntemdir; G1'de ise yıldız başına iş az olduğu için her yıldızda tekrarlanan paralel bölge ve eşzamanlama maliyeti öne çıkmaktadır. Bu nedenle iç içe paralellik seçilmiştir: yıldızlar `taskloop grainsize(1)` ile dağıtılmakta, her yıldızın periyot döngüsü ise Z2'deki iç paralel bölgeyle işlenmektedir. Belirleyici olan `omp_set_max_active_levels(2)` çağrısıdır. Bu çağrı olmadan iç paralel bölge tek thread ile çalışmakta ve G2/G3'teki kazanç kaybolmaktadır. Aynı ayarla dış `parallel for` ve `taskloop` arasındaki fark küçüktür. Üç girdide biraz daha hızlı olduğu için taskloop tercih edilmiştir (Tablo 6).
 
-**İ1 - Simd vektörleştirme.** [katlama döngüsünün ikiye ayrılması, dallanmasız kutu taraması, `-fopt-info-vec` çıktısı.]
+**İ1 - Simd vektörleştirme.** Katlama döngüsü ikiye ayrılmıştır. Faz kutusu indeksleri `#pragma omp simd` ile thread'e özel bir diziye yazılmakta, saçılımlı toplama ise ayrı bir döngüde yapılmaktadır. Aynı kutuya düşen noktalar çakışabildiği için bu toplama vektörleşmemektedir. Kutu taramasında önce dalsız bir simd geçişiyle, taramaya başlarken bilinen en iyi değeri geçebilecek indekslerin aralığı `reduction(min/max)` ile bulunmakta, asıl karşılaştırma yalnızca bu aralıkta seri olarak yapılmaktadır. Sık örneklenmiş eğrilerde (G2, G3) art arda noktalar aynı kutuya düştüğünden toplama bellek üzerinden bir bağımlılık zinciri oluşturmuş ve ilk sürüm yavaşlamıştır (yerel ölçüm, `sonuc/i1_yerel_m4.csv`). Toplam, kutu değişene kadar yazmaçta tutularak bu zincir kaldırılmış ve üç girdide de hızlanma elde edilmiştir (Tablo 6). İşlem sırası korunduğundan sonuçlar seri sürümle bit düzeyinde aynıdır. `-fopt-info-vec` çıktısı `sonuc/i1_vec_m4.txt` dosyasındadır.
 
-**İ2 - LPT sıralama.** [LPT sıralaması `hepsini_isle`'ye bağlandıktan sonra maliyet modeli ve `dynamic,1` ile karşılaştırma.]
+**İ2 - LPT sıralama.** Yıldızlar tahmini maliyete göre azalan sırada dağıtılmaktadır. Periyot ızgarasının adımı gözlem süresiyle ters orantılı olduğundan deneme periyodu sayısı gözlem süresiyle artmaktadır; bu nedenle maliyet nokta sayısı ile gözlem süresinin çarpımı (`n × T`) olarak tahmin edilmiştir. Sıralama `--lpt` seçeneğiyle hem dış `parallel for` hem `taskloop` stratejisine uygulanabilmektedir. Yalnızca dağıtım sırası değiştiğinden sonuçlar `dynamic,1` ile bayt düzeyinde aynıdır. G2'de LPT süreyi kısaltamamıştır: toplam süre en büyük yıldızın tek başına işlenme süresiyle sınırlıdır ve hiçbir sıralama bu sınırın altına inememektedir. Çok sayıda yıldız içeren girdilerde de `dynamic,1` yükü zaten iyi dengelediğinden fark ölçüm gürültüsü düzeyinde kalmıştır (Tablo 6). Seçilen taskloop stratejisinde pahalı yıldızlar iç paralel bölgeyle birden fazla thread tarafından işlendiğinden yük zaten dengelenmektedir. Bu nedenle LPT varsayılan yapılmamış, `--lpt` seçeneği olarak bırakılmıştır.
 
-**İ3 - Önceden binleme.** [`--onbin 10` ile kazanılan süre ve D kümesindeki geri bulma oranının değişimi.]
+**İ3 - Önceden binleme.** `--onbin 10` ile ardışık noktalar 10 dakikalık kutularda ortalanmaktadır. Bu bir paralelleştirme değil, algoritmik bir iyileştirmedir; bu nedenle hızlanma tablolarına katılmamış, ayrı raporlanmıştır ve seri referansla karşılaştırma binleme olmadan yapılmıştır. 30 dakikalık kadanslı G1'de her kutuya en fazla bir nokta düştüğünden süre değişmemiştir. 2 dakikalık kadanslı eğrilerde ise süre belirgin biçimde kısalmıştır, ancak kazanç nokta sayısındaki azalmadan küçüktür: detrend binlemeden önce tüm noktalar üzerinde yapılmakta, kutu tarama maliyeti ise nokta sayısına değil periyot ve kutu sayısına bağlıdır. 10 dakikalık kutu en kısa geçiş süresinden çok kısa olduğundan geçiş biçimi korunmuş ve D kümesinde geri bulma oranı ile yanlış alarm sayısı değişmemiştir (Tablo 7).
 
 **İ4 - Detrend'in paralelleştirilmesi.** Kayan medyan her nokta için bağımsızdır, ancak seri kodda pencere sınırları bir önceki noktadan devam eden iki işaretçiyle bulunmakta ve sonlu değerler `m++` ile sıkıştırılmaktadır. Bu iki bağımlılığı kaldırmak için pencere sınırları her nokta için ikili aramayla ayrı ayrı bulunmuştur. Medyanlar paralel döngüde ara bir diziye yazılmıştır. Sıkıştırma ardından seri olarak yapılmış, böylece nokta sırası korunmuştur. `secim` diziyi yerinde değiştirdiğinden her thread kendi tamponunu kullanmaktadır. İkili arama nedeniyle p = 1'de süre seriden bir miktar uzundur. Buna karşılık G3'te detrend'in seri payı büyük ölçüde azalmaktadır (Tablo 5). D kümesinin çıktısı seriyle bayt düzeyinde aynıdır.
 
@@ -106,11 +106,11 @@
 
 | Sürüm | S/N 5–10 | S/N 10–15 | S/N 15–25 | Tümü | Yanlış alarm | Süre (s), p = P_fiz |
 |---|---|---|---|---|---|---|
-| Seri referans | | | | | | — |
-| Paralel (son strateji) | | | | | | |
-| Paralel + `--onbin 10` (İ3) | | | | | | |
+| Seri referans | 0,44 | 0,86 | 0,85 | 0,77 | 1/70 | — |
+| Paralel (son strateji) | 0,44 | 0,86 | 0,85 | 0,77 | 1/70 | |
+| Paralel + `--onbin 10` (İ3) | 0,44 | 0,86 | 0,85 | 0,77 | 1/70 | |
 
-[Paralel sürümün seri sürümle aynı adayları verip vermediği; `--onbin` kullanıldıysa geri bulmadaki değişim.]
+Paralel sürümün D kümesi çıktısı seri referansla yıldız yıldız karşılaştırılmış ve 240 yıldızın tamamında uyumlu bulunmuştur (`degerlendir.py --ref`, `dogru=1`); bu nedenle geri bulma oranları ve yanlış alarm sayısı seri sürümle aynıdır. `--onbin 10` ile nokta sayısı belirgin biçimde azalmasına karşın bazı yıldızlarda bulunan periyot değişmiş, ancak bu yıldızların hiçbiri enjekte edilmiş bir gezegen değildir ya da zaten bulunamayan sığ sinyallerdir; geri bulma oranları ve yanlış alarm sayısı değişmemiştir. Paralel çıktı `sonuc/D_adaylar.csv` dosyasındadır.
 
 ## 6. Gerçek veri sonucu
 
@@ -118,13 +118,13 @@
 
 | Alan | Sentetik prova | Gerçek sektör |
 |---|---|---|
-| Grup / sektör | | |
-| Dilimdeki TIC sayısı / indirilen / atlanan | | — |
-| Toplam nokta sayısı | | |
+| Grup / sektör | 09 / sentetik | 09 / 61 |
+| Dilimdeki TIC sayısı / indirilen / atlanan | 100 / - / - | — |
+| Toplam nokta sayısı | 1.754.368 | |
 | Süre (s), p = P_fiz | | |
-| Güçlü aday sayısı | | |
-| Bilinen TOI geri bulma (bulunan / dilimdeki) | | |
-| `yanlis_pozitif_adayi` / `incelenecek` | | |
+| Güçlü aday sayısı | 52 | |
+| Bilinen TOI geri bulma (bulunan / dilimdeki) | 29 / 36 | |
+| `yanlis_pozitif_adayi` / `incelenecek` | 8 / 18 | |
 
 **Tablo 9. İnceleme formları özeti**
 
@@ -137,7 +137,7 @@
 
 ## 7. Tartışma
 
-[Karşılaşılan sorunlar, beklenmeyen sonuçlar ve daha fazla zaman olsaydı denenecekler.]
+Girdilerin darboğazları farklı olduğundan (G1'de çok sayıda kısa yıldız, G3'te tek uzun yıldız) tek düzeyli paralellik hiçbirinde yeterli olmamıştır. İç içe paralellik ise `omp_set_max_active_levels(2)` olmadan hata vermeden tek thread ile çalıştığından bu sorunun fark edilmesi zaman almıştır. Kişisel bilgisayarlardaki ölçümler aynı girdide ısınmaya bağlı belirgin oynamalar göstermiştir; bu nedenle tablolardaki süreler yalnızca sunucuda alınmış, kişisel bilgisayar ölçümleri yalnızca geliştirme sırasındaki karşılaştırmalar için kullanılmıştır. Beklenmeyen sonuçlardan ilki, İ1'in ilk sürümünün sık örneklenmiş eğrilerde yavaşlamasıdır. İkincisi, LPT ve chunk boyutunun süreyi ölçülebilir biçimde değiştirmemesidir; iç paralellik yükü zaten dengelemektedir. D kümesinde aktif yıldızlardaki geri bulma oranı sessiz yıldızlardakinden belirgin biçimde düşüktür; kayan medyan, yıldız aktivitesinin değişimini tam olarak temizleyememektedir. Daha fazla zaman olsaydı aktif yıldızlar için daha kısa bir detrend penceresi, GCC ile Clang arasındaki vektörleşme farkının incelenmesi ve kayan medyanın artımlı hesaplanması denenirdi.
 
 ## 8. Görev dağılımı
 
@@ -146,9 +146,18 @@
 | Öğrenci (ad, no: ilk 2 ve son 3 hane, ör. 23\*\*\*490) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
 |---|---|---|
 | Rasha Muhammed Ali, 22\*\*\*010 | Z1, İ2, Z4 | |
-| Elanur Demircioğlu, 22\*\*\*354 | Z2, Z3, İ4, Z4 | |
-| Elif Duru Eken, 23\*\*\*507 | İ1, İ3, İ5 | |
+| Elanur Demircioğlu, 22\*\*\*354 | Z2, Z3, İ4, Z4 | Gerçek veri (grup09.lcb) indirme, Clang testi |
+| Elif Duru Eken, 23\*\*\*507 | İ1, İ2, İ3, İ5 | Sınıf provası (sentetik grup 09 dilimi), D kümesi doğrulama |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
 
-[Hazır koddan ya da yapay zekâ araçlarından alınan her parça burada belirtilmelidir: hangi dosya, hangi kısım, hangi araç. Kullanılmadıysa "Kullanılmamıştır." yazılmalıdır.]
+**Hazır kod.** `kod/bls_seri.c` (BLS çekirdeği, detrend, SDE, aday özellikleri), `ortak/bench.h`,
+`kod/Makefile` ve `kod/*.py` araçları ders deposundan alınmıştır. `kod/bls_paralel.c`, `bls_seri.c`
+kopyalanarak oluşturulmuştur; grup tarafından eklenen kısımlar OpenMP yönergeleri (Z1–Z4), İ1'deki
+katlama/tarama döngüsü değişiklikleri, İ2'deki LPT sıralaması ve `--lpt`/`--dis` seçenekleri ile
+İ4'teki ikili aramalı detrend'dir. BLS için hazır kütüphane (lightkurve, astropy vb.) kullanılmamıştır.
+**Yapay zekâ.**
+- Elanur Demircioğlu: Claude (Claude Code). Z2, Z3 ve İ4 kodunda hata ayıklama, OpenMP
+  kavramlarının açıklanması, git komutları.
+- Rasha Muhammed Ali: Claude. Z1 ve Z4 kodu, Z4 strateji karşılaştırma betikleri, hata ayıklama ve git komutları.
+- Elif Duru Eken: Claude (Claude Code). İ1, İ2 ve İ5 kodunda hata ayıklama; İ1–İ3 rapor paragraflarının taslakları; ölçüm sonuçlarının yorumlanması ve git komutları. Ölçüm ve doğruluk kontrolleri öğrenci tarafından yapılmıştır.
