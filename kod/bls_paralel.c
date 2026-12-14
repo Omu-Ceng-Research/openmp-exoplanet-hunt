@@ -246,8 +246,21 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     for (int d = 0; d < a->nsure; d++) {
         int k = a->kutu_sure[d];
         if (k > a->qmax * nb) break;
-        /* TODO(OpenMP) [simd]: bu iç döngü dallanmasız yazılırsa vektörleşir (max indirgemesi). */
+         /* (a) simd geçişi: döngü başındaki en'i geçebilen j'lerin aralığını bul (dalsız).
+         * en döngü boyunca yalnızca artar; bu yüzden başlangıçtaki en'i geçemeyen j
+         * sonradan da geçemez. Karşılaştırma seri kodla aynı ifadedir (s*s > en*q). */
+        int jlo = nb, jhi = -1;
+        #pragma omp simd reduction(min:jlo) reduction(max:jhi)
         for (int j = 0; j < nb; j++) {
+            double s = S[j + k] - S[j], r = C[j + k] - C[j];
+            double q = r * (N - r);
+            int aday = (s < 0.0) & (r >= 3.0) & (r < N) & (s * s > en * q);
+            jlo = aday && j < jlo ? j : jlo;
+            jhi = aday && j > jhi ? j : jhi;
+        }
+        /* (b) seri geçiş: orijinal döngü yalnızca [jlo, jhi] aralığında
+         * (eşitlikte küçük j kuralı ve sonuç bit düzeyinde korunur). */
+        for (int j = jlo; j <= jhi; j++) {
             double s = S[j + k] - S[j], r = C[j + k] - C[j];
             if (s < 0.0 && r >= 3.0 && r < N) {
                 double q = r * (N - r);              /* bölme yalnız iyileşmede */
