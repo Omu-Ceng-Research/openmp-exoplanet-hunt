@@ -1,7 +1,8 @@
 #!/bin/bash
 # Sunucuda alınacak tüm ölçümler. İş kuyruğuna TEK İŞ olarak gönderilir (ya da doğrudan):
 #
-#   cd kod && bash sunucu_olcum.sh
+#   cd kod && bash sunucu_olcum.sh              (gcc: tüm adımlar)
+#   cd kod && CC=clang bash sunucu_olcum.sh     (clang: yalnız tablo ölçümleri, olcumler_clang.csv)
 #
 # Yarıda kesilirse aynı komutla yeniden çalıştırılır: olcumler.csv'de zaten bulunan
 # (yöntem, girdi, p) ölçümleri ve biten adımlar atlanır.
@@ -15,6 +16,7 @@
 #   6. D kümesi ve sınıf provası süreleri                                     (Tablo 7, 8)
 #   7. İ5 (i5_olcum.sh)                      -> sonuc/i5_*.{txt,csv}
 #   8. özet tablo                            -> sonuc/hizlanma_tablosu.txt
+#   (clang ile: 4, 6 ve 7. adımlar atlanır; dosyalar _clang ekiyle yazılır)
 #
 # Stratejiler (yöntem adı = bench.h "yontem" sütunu):
 #   seri              bls_seri
@@ -24,6 +26,7 @@
 #   dis_lpt           --dis --lpt                         (İ2, yalnız P_fiz)
 #   ic                --ic, chunk = CHUNK_IC (32)         (Z2)
 #   taskloop_simdsiz  İ1 öncesi sürüm (commit 4110577)    (Z4, yalnız P_fiz)
+#   ic_seridetrend    --ic --seri-detrend, yalnız G3      (Tablo 5, İ4 öncesi)
 #   taskloop          son strateji (Z4 + İ1)
 #
 # Ortam değişkenleriyle değiştirilebilir:
@@ -40,8 +43,11 @@ GIRDILER=${GIRDILER:-"G1-ffi G2-karisik G3-uzun"}
 SONUC=${SONUC:-../sonuc}
 mkdir -p "$SONUC"
 SONUC=$(cd "$SONUC" && pwd)
-CSV=$SONUC/olcumler.csv
-LOG=$SONUC/sunucu_log.txt
+# gcc -> olcumler.csv; başka derleyici -> olcumler_<derleyici>.csv
+# (degerlendir.py ölçümleri derleyiciye göre ayırmadığı için dosyalar ayrı tutulur)
+if [ "$CC" = gcc ]; then EK=""; else EK="_$(basename "$CC")"; fi
+CSV=$SONUC/olcumler$EK.csv
+LOG=$SONUC/sunucu_log$EK.txt
 exec > >(tee -a "$LOG") 2>&1
 
 # Ölçüm kuralları, madde 6: varsayılan bağlama
@@ -81,7 +87,7 @@ adim "ortam bilgisi  (P_fiz=$P_FIZ, P_mant=$P_MANT, p: $P_LISTE)"
 # ------------------------------------------------------------------ hazırlık
 adim "veri, seri referanslar, derleme"
 make -s veri
-make -s CC="$CC" bls_seri
+make -s -B CC="$CC" bls_seri   # -B: önceki derleyicinin ikilisi kullanılmasın
 for g in $GIRDILER; do [ -f "${g}_seri.csv" ] || ./bls_seri -i "$g.lcb" -o "${g}_seri.csv"; done
 
 IKILI=$(mktemp -d)
@@ -89,7 +95,7 @@ trap 'rm -rf "$IKILI"' EXIT
 derle() {   # $1 = yöntem adı, $2 = kaynak dosya
     $CC -O3 -march=native -fopenmp -I../ortak -DYONTEM_ADI=\"$1\" -o "$IKILI/$1" "$2" -lm || exit 1
 }
-for ad in dis_static dis_dinamik dis_guided dis_lpt ic taskloop taskloop_onbin10; do
+for ad in dis_static dis_dinamik dis_guided dis_lpt ic ic_seridetrend taskloop taskloop_onbin10; do
     derle $ad bls_paralel.c
 done
 git show 4110577:kod/bls_paralel.c > "$IKILI/simdsiz.c" && derle taskloop_simdsiz "$IKILI/simdsiz.c"
@@ -137,7 +143,7 @@ for g in $GIRDILER; do
 done
 
 # ------------------------------------------------------------------ 4. gerçek dilim (bir kez)
-if [ -f grup09.lcb ] && [ ! -f "$SONUC/adaylar_grup09_s61.csv" ]; then
+if [ "$CC" = gcc ] && [ -f grup09.lcb ] && [ ! -f "$SONUC/adaylar_grup09_s61.csv" ]; then
     adim "gerçek dilim grup09.lcb (son strateji, p = P_fiz, bir kez)"
     python3 lcb.py grup09.lcb | tee "$SONUC/dilim_ozet.txt"
     OMP_NUM_THREADS=$P_FIZ "$IKILI/taskloop" -i grup09.lcb -o "$SONUC/adaylar_grup09_s61.csv" 2>&1 \
@@ -160,24 +166,28 @@ for p in $P_LISTE; do
         done
     done
 done
+# Tablo 5: G3, yalnız iç paralellik, İ4 öncesi seri detrend
+for p in $P_LISTE; do olc ic_seridetrend G3-uzun $p --ic --seri-detrend; done
 
 # ------------------------------------------------------------------ 6. D kümesi ve prova
-adim "D kümesi ve sınıf provası (son strateji, p = P_fiz)"
-olc taskloop D-dogrulama $P_FIZ
-olc taskloop_onbin10 D-dogrulama $P_FIZ --onbin 10
-[ -f prova_grup09.lcb ] || python3 sentetik_uret.py --yildiz 1700 --grup 09 --toplam 17 -o prova_grup09.lcb \
-    --gercek prova_grup09_gercek.csv --toi prova_toi.csv
-olc taskloop prova_grup09 $P_FIZ
+if [ "$CC" = gcc ]; then   # tek seferlik: yalnız gcc ile
+    adim "D kümesi ve sınıf provası (son strateji, p = P_fiz)"
+    olc taskloop D-dogrulama $P_FIZ
+    olc taskloop_onbin10 D-dogrulama $P_FIZ --onbin 10
+    [ -f prova_grup09.lcb ] || python3 sentetik_uret.py --yildiz 1700 --grup 09 --toplam 17 -o prova_grup09.lcb \
+        --gercek prova_grup09_gercek.csv --toi prova_toi.csv
+    olc taskloop prova_grup09 $P_FIZ
+fi
 
 # ------------------------------------------------------------------ 7. İ5
-if [ "${ATLA_I5:-0}" != 1 ] && [ ! -f "$SONUC/i5_olcumler.csv" ]; then
+if [ "$CC" = gcc ] && [ "${ATLA_I5:-0}" != 1 ] && [ ! -f "$SONUC/i5_olcumler.csv" ]; then
     adim "İ5: thread bağlama (i5_olcum.sh)"
     env -u OMP_PLACES -u OMP_PROC_BIND -u BENCH_CSV CC="$CC" SONUC="$SONUC" P_FIZ=$P_FIZ P_MANT=$P_MANT \
         GIRDILER="$GIRDILER" bash i5_olcum.sh
 fi
 
 # ------------------------------------------------------------------ 8. özet
-adim "özet: $SONUC/hizlanma_tablosu.txt"
-python3 degerlendir.py --olcum "$CSV" > "$SONUC/hizlanma_tablosu.txt"
+adim "özet: $SONUC/hizlanma_tablosu$EK.txt"
+python3 degerlendir.py --olcum "$CSV" > "$SONUC/hizlanma_tablosu$EK.txt"
 echo "dogru=0 olan ölçüm sayısı: $(awk -F, 'NR > 1 && $11 == 0' "$CSV" | wc -l)"
 adim "bitti"

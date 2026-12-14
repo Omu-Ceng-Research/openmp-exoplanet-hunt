@@ -51,6 +51,7 @@ typedef struct {
     double detrend_gun;         /* kayan medyan penceresi (gün) */
     double onbin_gun;           /* 0: önceden binleme yok */
     double qmax;                /* en büyük süre / periyot oranı */
+    int seri_detrend;           /* 1: İ4 öncesi seri detrend (Tablo 5 karşılaştırması) */
     int nsure;
     int kutu_sure[MAX_SURE];    /* süreler, kutu sayısı olarak */
 } Ayar;
@@ -164,6 +165,34 @@ static int detrend(const Yildiz *y, double W, double *tt, float *x)
         if (isfinite(v[i])) { tt[m] = y->t[i]; x[m] = v[i]; m++;}
     free(v);
     
+    /* Yukarı yönlü aykırı değerler (parlama): 4 × 1,4826 × MAD üstü atılır. */
+    for (int i = 0; i < m; i++) tampon[i] = fabsf(x[i]);
+    float sig = 1.4826f * secim(tampon, m, m / 2);
+    int k = 0;
+    double toplam = 0.0;
+    for (int i = 0; i < m; i++)
+        if (x[i] < 4.0f * sig) { tt[k] = tt[i]; x[k] = x[i]; toplam += x[i]; k++; }
+    float ort = (float)(toplam / k);
+    for (int i = 0; i < k; i++) x[i] -= ort;
+    free(tampon);
+    return k;
+}
+
+/* İ4 öncesi seri detrend (bls_seri.c ile aynı). Yalnız --seri-detrend ile kullanılır:
+ * Tablo 5'te G3'ün iç paralellikteki seri payı İ4 öncesi ve sonrası karşılaştırılır. */
+static int detrend_seri(const Yildiz *y, double W, double *tt, float *x)
+{
+    int n = y->n, lo = 0, hi = 0, m = 0;
+    float *tampon = malloc((size_t)n * sizeof(float));
+    for (int i = 0; i < n; i++) {
+        while (y->t[lo] < y->t[i] - 0.5 * W) lo++;
+        while (hi < n && y->t[hi] <= y->t[i] + 0.5 * W) hi++;
+        int w = hi - lo;
+        memcpy(tampon, y->f + lo, (size_t)w * sizeof(float));
+        float med = secim(tampon, w, w / 2);
+        float v = y->f[i] / med - 1.0f;
+        if (isfinite(v)) { tt[m] = y->t[i]; x[m] = v; m++; }
+    }
     /* Yukarı yönlü aykırı değerler (parlama): 4 × 1,4826 × MAD üstü atılır. */
     for (int i = 0; i < m; i++) tampon[i] = fabsf(x[i]);
     float sig = 1.4826f * secim(tampon, m, m / 2);
@@ -322,7 +351,8 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
 {
     double *tt = malloc((size_t)y->n * sizeof(double));
     float *x = malloc((size_t)y->n * sizeof(float));
-    int m = detrend(y, a->detrend_gun, tt, x);
+    int m = a->seri_detrend ? detrend_seri(y, a->detrend_gun, tt, x)
+                            : detrend(y, a->detrend_gun, tt, x);
     if (a->onbin_gun > 0) m = onbin(tt, x, m, a->onbin_gun);
 
     memset(c, 0, sizeof *c);
@@ -500,7 +530,8 @@ static void kullanim(const char *p)
         "  --lpt           yıldızları tahmini maliyete (n × T) göre azalan sırada dağıt (İ2)\n"
         "  --dis           yalnız dış paralellik (Z1, dynamic,1); varsayılan taskloop (Z4)\n"
         "                  (--dis ile OMP_SCHEDULE=static verilirse static dağıtım, İ5)\n"
-        "  --ic            yalnız iç paralellik (Z2): yıldızlar sırayla, periyot döngüsü paralel\n", p);
+        "  --ic            yalnız iç paralellik (Z2): yıldızlar sırayla, periyot döngüsü paralel\n"
+        "  --seri-detrend  İ4 öncesi seri detrend (Tablo 5 karşılaştırması)\n", p);
     exit(1);
 }
 
@@ -523,6 +554,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--lpt")) lpt = 1;
         else if (!strcmp(argv[i], "--dis")) dis = 1;
         else if (!strcmp(argv[i], "--ic")) ic = 1;
+        else if (!strcmp(argv[i], "--seri-detrend")) a.seri_detrend = 1;
         else kullanim(argv[0]);
     }
     if (!giris || !cikis || (dis && ic)) kullanim(argv[0]);
