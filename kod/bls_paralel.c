@@ -52,6 +52,9 @@ enum { STR_SERI, STR_DIS, STR_IC, STR_LPT, STR_Z4_TASK, STR_Z4_IC_ICE };
 #  define STRATEJI STR_IC
 #elif defined(YONTEM_lpt)
 #  define STRATEJI STR_LPT
+#elif defined(YONTEM_lpt_tarama)
+#  define STRATEJI STR_LPT
+#  define LPT_ANAHTAR_TARAMA
 #elif defined(YONTEM_z4_task)
 #  define STRATEJI STR_Z4_TASK
 #elif defined(YONTEM_z4_ic_ice)
@@ -765,10 +768,76 @@ static void isle_ic(Is *is)
 }
 
 /* İ2: LPT sıralaması (yıldızlar tahmini maliyete göre azalan sırada, dynamic,1).
- * TODO(OpenMP) [İ2]. */
+ * En pahalı yıldızlar önce başlatılır; böylece büyük bir yıldız sona kalıp diğer thread'ler
+ * boşta beklerken tek başına çalışmaz (liste zamanlaması, Graham'ın LPT kuralı).
+ *
+ * Maliyet anahtarı yönteme göre seçilir:
+ *   YONTEM=lpt         README §4'teki n × T anahtarı (İ2'nin ana sonucu).
+ *   YONTEM=lpt_tarama  n × nf + tarama. README §2'deki maliyet ifadesine,
+ *                      n_periyot × (N + 6 nb), daha yakındır: n × T yalnız katlama işini sayar,
+ *                      her periyottaki kutu taraması ise nokta sayısından bağımsızdır ve
+ *                      periyotla büyür. nf: periyot sayısı (izgara_boyu); tarama: bütün periyot
+ *                      ve sürelerde taranan kutu sayısı, aşağıdaki kapalı biçimle
+ *                      (bls_periyot'taki k <= qmax × nb sınırı dahil).
+ * Anahtar ham verinin n'si ve tabanıyla, detrend ve --onbin öncesinde hesaplanır. --onbin
+ * açıkken katlama terimi büyür (ör. 2 dk kadans, 10 dk kutu ile ~5 kat); bu yalnız sırayı, yani
+ * hızı etkiler, sonucu değil.
+ *
+ * Sıralama yalnız başlatma sırasını değiştirir: her yıldız yine yildiz_ara_seri ile hesaplanır
+ * ve sonucunu c[k]'ya yazar, bu yüzden sonuç seri sürümle bit düzeyinde aynıdır. Eşit maliyette
+ * küçük k önce gelir (sıra deterministik). */
+typedef struct { double maliyet; int k; } LptSira;
+
+static int lpt_karsilastir(const void *p, const void *q)
+{
+    const LptSira *a = p, *b = q;
+    if (a->maliyet != b->maliyet) return a->maliyet < b->maliyet ? 1 : -1;   /* azalan */
+    return (a->k > b->k) - (a->k < b->k);                                   /* eşitlikte küçük k */
+}
+
+static double lpt_maliyet(const Yildiz *y, const Ayar *a)
+{
+    if (y->gecersiz || y->n < 2) return 0.0;               /* bu yıldızlar BLS'e girmez */
+    const double taban = y->t[y->n - 1] - y->t[0];         /* zamanlar artan sırada */
+    if (!(taban > 0.0)) return 0.0;
+#ifndef LPT_ANAHTAR_TARAMA
+    (void)a;
+    return (double)y->n * taban;
+#else
+    double fmin, lnadim;
+    const double nf = izgara_boyu(a, taban, &fmin, &lnadim);
+    /* Böyle bir yıldızı büyük olasılıkla egri_yeterli atlar; yanılırsa yalnız sıra etkilenir. */
+    if (!(nf >= 1.0)) return 0.0;
+    const double pmax = 1.0 / fmin;
+    double tarama = 0.0;
+    for (int d = 0; d < a->nsure; d++) {
+        double p_alt = a->kutu_sure[d] * a->kutu_gun / a->qmax;   /* süre d'nin taranabildiği en kısa periyot */
+        if (p_alt < a->pmin) p_alt = a->pmin;
+        if (pmax > p_alt) tarama += pmax - p_alt;
+    }
+    tarama /= a->kutu_gun * lnadim;
+    return (double)y->n * nf + tarama;
+#endif
+}
+
 static void isle_lpt(Is *is)
 {
-    isle_seri(is);
+    int m = is->m;
+    LptSira *sira = bellek_ayir((size_t)m, sizeof *sira, "LPT sırası");
+    for (int k = 0; k < m; k++) {
+        sira[k].maliyet = lpt_maliyet(&is->y[k], is->a);
+        sira[k].k = k;
+    }
+    qsort(sira, (size_t)m, sizeof *sira, lpt_karsilastir);
+
+    /* sira, 0..m-1'in bir permütasyonudur: her c[k] ve döküm yeri tek iterasyonda yazılır,
+     * yarış yok. */
+    #pragma omp parallel for default(none) shared(is, sira, m) schedule(dynamic, 1)
+    for (int i = 0; i < m; i++) {
+        const int k = sira[i].k;
+        yildiz_ara_seri(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k));
+    }
+    free(sira);
 }
 
 /* ------------------------------------------------------------------ Z4 aday B
