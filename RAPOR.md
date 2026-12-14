@@ -118,13 +118,13 @@ Paralel sürümün D kümesi çıktısı seri referansla yıldız yıldız karş
 
 | Alan | Sentetik prova | Gerçek sektör |
 |---|---|---|
-| Grup / sektör | | |
-| Dilimdeki TIC sayısı / indirilen / atlanan | | — |
-| Toplam nokta sayısı | | |
+| Grup / sektör | 09 / sentetik | 09 / 61 |
+| Dilimdeki TIC sayısı / indirilen / atlanan | 100 / - / - | — |
+| Toplam nokta sayısı | 1.754.368 | |
 | Süre (s), p = P_fiz | | |
-| Güçlü aday sayısı | | |
-| Bilinen TOI geri bulma (bulunan / dilimdeki) | | |
-| `yanlis_pozitif_adayi` / `incelenecek` | | |
+| Güçlü aday sayısı | 52 | |
+| Bilinen TOI geri bulma (bulunan / dilimdeki) | 29 / 36 | |
+| `yanlis_pozitif_adayi` / `incelenecek` | 8 / 18 | |
 
 **Tablo 9. İnceleme formları özeti**
 
