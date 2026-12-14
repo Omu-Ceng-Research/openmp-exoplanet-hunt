@@ -425,6 +425,10 @@ static void hepsini_isle(void *arg)
 	#if LPT
     int *sira = malloc((size_t)is->m * sizeof(int));
     double *maliyet = malloc((size_t)is->m * sizeof(double));
+	    if (!sira || !maliyet) {
+        fprintf(stderr, "LPT dizileri ayrilmadi\n");
+        exit(EXIT_FAILURE);
+    }
     lpt_sirala(is->y, is->m, sira, maliyet);
     #pragma omp parallel for schedule(runtime) if(!Z2_ONLY)
     for (int i = 0; i < is->m; i++) {
