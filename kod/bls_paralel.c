@@ -232,9 +232,20 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
         int b = (int)(u * nbf);
         idx[i] = b < nb ? b : nb - 1;
     }
-    for (int i = 0; i < m; i++) {
-        S[idx[i] + 1] += x[i];
-        C[idx[i] + 1] += 1.0;
+    
+    /* Art arda noktalar çoğunlukla aynı kutuya düşer (2 dk kadans, 15 dk kutu). S[b] += x
+     * belleğe yazıp hemen geri okuduğu için bağımlılık zinciri oluşur. Kutu değişmedikçe
+     * toplam yazmaçta tutulur; toplama sırası aynı kaldığından sonuç bit düzeyinde aynıdır. */
+    {
+        int bo = idx[0] + 1;
+        double as = S[bo], ac = C[bo];
+        for (int i = 0; i < m; i++) {
+            int b = idx[i] + 1;
+            if (b != bo) { S[bo] = as; C[bo] = ac; bo = b; as = S[b]; ac = C[b]; }
+            as += x[i];
+            ac += 1.0;
+        }
+        S[bo] = as; C[bo] = ac;
     }
     /* Halka sarması için ilk kmax kutuyu sona kopyala, sonra önek toplamı al. */
     for (int b = 0; b < kmax; b++) { S[nb + 1 + b] = S[1 + b]; C[nb + 1 + b] = C[1 + b]; }
