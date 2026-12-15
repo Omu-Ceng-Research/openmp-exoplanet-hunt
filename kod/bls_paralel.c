@@ -49,6 +49,17 @@
 #endif
 /* B'nin iç "parallel for" bölgeleri yalnız 3 ve 4'te açılır */
 #define IC_AKTIF (STRATEJI == 3 || STRATEJI == 4)
+#ifndef IC_CHUNK
+#define IC_CHUNK 64                /* periyot döngüsü chunk'ı (G3'te 1–256 arası fark %5 içinde) */
+#endif
+
+#include <limits.h>
+/* Z3: (değer, indeks) çifti için argmax indirgemesi. Eşit değerde küçük indeks kazanır
+ * (seri kodun "ilk maksimum" kuralı). */
+typedef struct { double v; int k; } EnIyi;
+#pragma omp declare reduction(enbuyuk : EnIyi : \
+    omp_out = (omp_in.v > omp_out.v || (omp_in.v == omp_out.v && omp_in.k < omp_out.k)) ? omp_in : omp_out) \
+    initializer(omp_priv = (EnIyi){ -INFINITY, INT_MAX })
 /* ------------------------------------------------------------------ veri yapıları */
 typedef struct {
     int64_t tic;
@@ -288,25 +299,34 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     int nbmax = (int)ceil(1.0 / fmin / a->kutu_gun) + 1;
     double *sr = malloc((size_t)nf * sizeof(double));
 
-    /* TODO(OpenMP) [iç paralellik]: periyot döngüsünü paralelleştirin. Tampon her thread'e
-     * özel olmalı (paralel bölgenin içinde ayırın). sr[k] her k için bağımsızdır. */
-    Tampon tb = { malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
-                  malloc((size_t)(nbmax + kmax + 2) * sizeof(double)) };
-    for (int k = 0; k < nf; k++) {
-        double P = 1.0 / (fmin * exp(k * lnadim));
-        int j, d; double s, r;
-        sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tb, &j, &d, &s, &r));
+    /* Z2: periyot döngüsü paralel. Her thread kendi tamponunu bölge içinde bir kez ayırır.
+     * Küçük k ucuz (kısa periyot, az kutu), büyük k pahalı: dynamic + IC_CHUNK.
+     * sr[k] her k için bağımsız ve aynı sırayla hesaplanır: sonuç seriyle bit düzeyinde aynı. */
+    size_t tbo = (size_t)(nbmax + kmax + 2) * sizeof(double);
+    #pragma omp parallel if(IC_AKTIF)
+    {
+        Tampon tbl = { malloc(tbo), malloc(tbo) };
+        #pragma omp for schedule(dynamic, IC_CHUNK)
+        for (int k = 0; k < nf; k++) {
+            double P = 1.0 / (fmin * exp(k * lnadim));
+            int j, d; double s, r;
+            sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tbl, &j, &d, &s, &r));
+        }
+        free(tbl.S); free(tbl.C);
     }
+    Tampon tb = { malloc(tbo), malloc(tbo) };   /* sondaki tek bls_periyot çağrısı için */
 
     /* Spektrum düzeltme: SR(P) uzun periyotlara doğru yükselir (daha çok faz denemesi, daha az
      * geçiş). Her SPEKTRUM_ADIM frekansta bir, ±SPEKTRUM_YARIM komşunun medyanı alınır; aradaki
      * değerler doğrusal ara değerlenir ve SR'den çıkarılır. argmax ve SDE düzeltilmiş spektrumdan.
-     * TODO(OpenMP) [iç paralellik]: q döngüsü bağımsızdır; tampon thread'e özel olmalı. */
+     * q döngüsü bağımsız; secim_d tamponu karıştırdığı için tp thread'e özel. */
     int na = (nf - 1) / SPEKTRUM_ADIM + 1;
     double *med = malloc((size_t)na * sizeof(double));
     double *srd = malloc((size_t)nf * sizeof(double));
+    #pragma omp parallel if(IC_AKTIF)
     {
         double *tp = malloc((2 * SPEKTRUM_YARIM + 1) * sizeof(double));
+        #pragma omp for schedule(static)
         for (int q = 0; q < na; q++) {
             int k = q * SPEKTRUM_ADIM;
             int lo = k - SPEKTRUM_YARIM < 0 ? 0 : k - SPEKTRUM_YARIM;
@@ -316,6 +336,7 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
         }
         free(tp);
     }
+    #pragma omp parallel for schedule(static) if(IC_AKTIF)
     for (int k = 0; k < nf; k++) {
         int q = k / SPEKTRUM_ADIM;
         double w = (double)(k - q * SPEKTRUM_ADIM) / SPEKTRUM_ADIM;
@@ -324,14 +345,15 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     free(med);
 
     /* En iyi periyot = argmax SR (eşitlikte küçük k kazanır) ve SDE için ortalama/std.
-     * TODO(OpenMP) [reduction]: toplamlar reduction(+:...), argmax için kullanıcı tanımlı
-     * reduction (declare reduction) ya da thread-yerel en iyi + birleştirme. */
-    int k_en = 0;
+     * Z3: toplamlar reduction(+), argmax kullanıcı tanımlı enbuyuk indirgemesi. */
+    EnIyi en = { -INFINITY, INT_MAX };
     double top = 0.0, top2 = 0.0;
+    #pragma omp parallel for schedule(static) if(IC_AKTIF) reduction(+:top,top2) reduction(enbuyuk:en)
     for (int k = 0; k < nf; k++) {
         top += srd[k]; top2 += srd[k] * srd[k];
-        if (srd[k] > srd[k_en]) k_en = k;
+        if (srd[k] > en.v || (srd[k] == en.v && k < en.k)) { en.v = srd[k]; en.k = k; }
     }
+    int k_en = en.k;
     double ort = top / nf, std = sqrt(fmax(top2 / nf - ort * ort, 1e-30));
 
     double P = 1.0 / (fmin * exp(k_en * lnadim));
