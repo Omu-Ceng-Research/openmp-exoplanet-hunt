@@ -12,7 +12,8 @@
  *   4. SDE = (SR_max - ort(SR)) / std(SR) ve aday özellikleri (derinlik, S/N, tek/çift derinlik,
  *      ikincil tutulma derinliği, gözlenen geçiş sayısı).
  *
- * Paralelleştirilecek yerler "TODO(OpenMP)" ile işaretlidir.
+ * Paralel stratejiler ayrı isle_* fonksiyonlarındadır; seçim derleme anında yapılır
+ * (aşağıdaki "strateji seçimi" bölümü).
  *
  * Derleme : make bls_paralel YONTEM=<yöntem> [CC=clang]
  * Çalıştırma:
@@ -292,8 +293,7 @@ static int detrend(const Yildiz *y, double W, double *tt, float *x)
 {
     int n = y->n, lo = 0, hi = 0, m = 0;
     float *tampon = bellek_ayir((size_t)n, sizeof(float), "detrend tamponu");
-    /* TODO(OpenMP) [İ4]: her noktanın medyanı bağımsızdır. Sıkıştırma (m++) ve iki işaretçi
-     * (lo, hi) döngüyü sıralı yapar: önce x[i]'yi paralel hesaplayıp sonra sıkıştırın. */
+    /* Seri sürüm; İ4 paralel sürümü detrend_paralel. */
     for (int i = 0; i < n; i++) {
         while (y->t[lo] < y->t[i] - 0.5 * W) lo++;
         while (hi < n && y->t[hi] <= y->t[i] + 0.5 * W) hi++;
@@ -316,15 +316,26 @@ static int detrend(const Yildiz *y, double W, double *tt, float *x)
     return k;
 }
 
-/* İ4: Kayan medyanı OpenMP ile paralelleştirir. Her thread kendi blok aralığında monoton
- * artan (lo, hi) pencere sınırlarını ve kendi yerel medyan tamponunu kullanır; ardından
- * sonlu değerler seri sırayla sıkıştırılır (bit düzeyinde aynı sonuç). */
+/* İ4: kayan medyanı OpenMP ile paralelleştirir. Her noktanın medyanı bağımsızdır; sıkıştırma
+ * (m++), parlama atma ve ortalama toplamı seri sırayla kalır, bu yüzden sonuç detrend ile
+ * bit düzeyinde aynıdır. */
 static int detrend_paralel(const Yildiz *y, double W, double *tt, float *x)
 {
     const int n = y->n;
     float *ham_x = bellek_ayir((size_t)n, sizeof(float), "detrend ham akıları");
     float *tampon = bellek_ayir((size_t)n, sizeof(float), "detrend tamponu");
 
+    /* Paralel: nokta döngüsü. Paylaşılan: y ve W salt okunur, ham_x[i]'ye yalnız i. iterasyon
+     * yazar. Her thread kendi medyan tamponunu (tp) ve kendi pencere sınırlarını (lo, hi) tutar.
+     * Doğruluk iki koşula dayanır:
+     *   1. Zamanlar artan sıradadır: paket_oku'daki zaman_denetle sırasız ya da NaN zamanlı
+     *      yıldızı geçersiz sayar ve o yıldız buraya gelmez.
+     *   2. Her thread kendi iterasyonlarını artan i sırasıyla koşar. lo ve hi yalnız ileri
+     *      gider; 0'dan başlayıp thread'in ilk i'sine kadar ilerlemeleri seri sürümdeki
+     *      pencereyi verir.
+     * schedule(static): pencere boyu kadansla belirlenir ve noktalar arasında yaklaşık eşittir;
+     * her thread'e tek bitişik blok düşer, lo ve hi'yi baştan bulma işi thread başına bir kez
+     * yapılır. */
     #pragma omp parallel default(none) shared(y, W, n, ham_x)
     {
         float *tp = bellek_ayir((size_t)n, sizeof(float), "detrend thread tamponu");
@@ -364,8 +375,6 @@ static int detrend_paralel(const Yildiz *y, double W, double *tt, float *x)
     free(tampon);
     return k;
 }
-
-
 
 /* Ardışık noktaları genişliği b gün olan zaman kutularında ortalar (yerinde). */
 static int onbin(double *tt, float *x, int m, double b)
@@ -671,12 +680,10 @@ static void spektrum_birak(Spektrum *sp)
     free(sp->sr); free(sp->srd);
 }
 
-/* Spektrum düzeltme: SR(P) uzun periyotlara doğru yükselir (daha çok faz denemesi, daha az
- * geçiş). Her SPEKTRUM_ADIM frekansta bir, ±SPEKTRUM_YARIM komşunun medyanı alınır; aradaki
- * değerler doğrusal ara değerlenir ve SR'den çıkarılır. argmax ve SDE düzeltilmiş spektrumdan.
-  */
-/* Spektrum düzeltme yardımcıları: seri ve paralel (ic) yolların aynı kayan nokta
- * işlem sırasını kullanması için (FMA farklarını önlemek üzere) bölünmüştür. */
+/* Spektrum düzeltme yardımcıları: q. medyan ve k. düzeltilmiş değer. Seri (spektrum_duzelt) ve
+ * iç (yildiz_ara_ic) yollar ifadeyi tek kaynaktan kullanır. Derleyici yardımcıları iki yerde de
+ * satır içine açabildiğinden bölmek tek başına aynı işlem sırasını garanti etmez; bit eşitliği
+ * --spektrum dökümlerinin karşılaştırılmasıyla doğrulanır. */
 static double spektrum_medyan_q(const double *sr, int nf, int q, double *tp)
 {
     int k = q * SPEKTRUM_ADIM;
@@ -712,8 +719,7 @@ static void spektrum_duzelt(Spektrum *sp)
     free(med);
 }
 
-
- /* Z3: argmax indirgemesi için (değer, indeks) çifti ve eşitlikte küçük k kuralı. */
+/* Z3: argmax indirgemesi için (değer, indeks) çifti ve eşitlikte küçük k kuralı. */
 typedef struct {
     double deger;
     int indeks;
@@ -725,7 +731,7 @@ typedef struct {
               ? omp_in : omp_out) \
     initializer(omp_priv = { -INFINITY, 0 })
 
-/* En iyi periyot = argmax SR' (eşitlikte küçük k kazanır) ve SDE için toplamlar.*/  
+/* En iyi periyot = argmax SR' (eşitlikte küçük k kazanır) ve SDE için toplamlar. */
 static void en_iyi_bul(const double *srd, int nf, int *k_en_cikis, double *top_cikis,
                        double *top2_cikis)
 {
@@ -782,8 +788,7 @@ static void yildiz_ara_seri(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *d
     Spektrum sp;
     spektrum_hazirla(&sp, tt, m, a);
 
-    /* TODO(OpenMP) [iç paralellik]: periyot döngüsünü paralelleştirin. Tampon her thread'e
-     * özel olmalı (paralel bölgenin içinde ayırın). sr[k] her k için bağımsızdır. */
+    /* Periyot döngüsü seri; paralel sürümleri yildiz_ara_ic ve yildiz_ara_task. */
     const size_t tb_boy = (size_t)sp.nbmax + (size_t)sp.kmax + 2;
     Tampon tb = { bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S"),
                   bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C"),
@@ -844,8 +849,9 @@ static void isle_dis(Is *is)
         yildiz_ara_seri(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k));
 }
 
-/* Z2 + Z3: iç döngü (yıldızlar sırayla, her yıldızın periyot döngüsü paralel).*/
-
+/* Z2 + Z3: iç döngü (yıldızlar sırayla, her yıldızın periyot döngüsü paralel).
+ * IC_CHUNK periyot döngüsünün dynamic chunk'ıdır. -DIC_CHUNK=... yalnız deney içindir ve
+ * yöntem adına yansımaz; ölçüm ikilileri varsayılanla derlenir. */
 #ifndef IC_CHUNK
 #  define IC_CHUNK 32
 #endif
@@ -855,11 +861,9 @@ static void isle_dis(Is *is)
 
 /* Z2 + Z3: tek yıldızın periyot döngüsünü ve argmax/SDE indirgemesini paralelleştirir.
  * Tamponlar (S, C, B) paralel bölge içinde thread başına bir kez ayrılır.
- * Kutu sayısı nb periyotla büyüdüğünden iterasyon yükü k ile azalan sıradadır:
- * yerel ölçümlerde (p=8, G1 / G3-uzun) static (9.89 s / 5.47 s) ve guided (9.64 s / 5.47 s)
- * ağır ilk periyotlar nedeniyle yavaş kalırken dynamic,1 (5.58 s / 5.36 s), dynamic,8
- * (5.35 s / 5.33 s), dynamic,32 (5.25 s / 5.33 s) ve dynamic,128 (5.37 s / 5.35 s) arasında
- * IC_CHUNK = 32 hem zamanlama yükünü hem kuyruk dengesizliğini en iyi dengeleyen değerdir. */
+ * Kutu sayısı nb periyotla büyüdüğünden iterasyon yükü k ile azalır: static ve guided ağır
+ * ilk periyotları birkaç thread'e yığar. Küçük chunk'lı dynamic bu dengesizliği giderir;
+ * yerel ölçümde chunk 1–128 arası farklar ölçüm gürültüsü içindeydi, 32 seçildi. */
 static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri, int paralel_detrend)
 {
     if (y->gecersiz) { aday_kimlik(y, 0, c); return; }
