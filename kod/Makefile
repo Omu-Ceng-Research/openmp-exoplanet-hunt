@@ -5,10 +5,34 @@ CFLAGS  ?= -O3 -march=native -fopenmp -Wall -Wextra
 BENCH   := ../ortak
 PY      ?= python3
 
-all: bls_seri
+all: bls_seri bls_paralel
 
 bls_seri: bls_seri.c $(BENCH)/bench.h
 	$(CC) $(CFLAGS) -I$(BENCH) -o $@ $< -lm
+
+# ---------------------------------------------------------------- paralel sürüm (grup 01)
+# Tüm stratejiler tek kaynaktan (bls_paralel.c) -DSTRATEJI=... ile derlenir.
+# 1 = dış (schedule SCHED_TUR), 2 = dış LPT + dynamic,1, 3 = yalnız iç,
+# 4 = iç içe parallel for, 5 = task + taskloop (son strateji)
+PAR = $(CC) $(CFLAGS) -I$(BENCH) -o $@ bls_paralel.c -lm
+
+bls_paralel: bls_paralel.c $(BENCH)/bench.h
+	$(PAR) -DSTRATEJI=5 -DYONTEM_ADI=\"son_task_taskloop\"
+bls_dis_static: bls_paralel.c $(BENCH)/bench.h
+	$(PAR) -DSTRATEJI=1 -DSCHED_TUR=omp_sched_static -DSCHED_CHUNK=0 -DYONTEM_ADI=\"dis_static\"
+bls_dis_dyn: bls_paralel.c $(BENCH)/bench.h
+	$(PAR) -DSTRATEJI=1 -DSCHED_TUR=omp_sched_dynamic -DSCHED_CHUNK=1 -DYONTEM_ADI=\"dis_dynamic1\"
+bls_dis_guided: bls_paralel.c $(BENCH)/bench.h
+	$(PAR) -DSTRATEJI=1 -DSCHED_TUR=omp_sched_guided -DSCHED_CHUNK=0 -DYONTEM_ADI=\"dis_guided\"
+bls_dis_lpt: bls_paralel.c $(BENCH)/bench.h
+	$(PAR) -DSTRATEJI=2 -DYONTEM_ADI=\"dis_lpt_dynamic1\"
+bls_ic: bls_paralel.c $(BENCH)/bench.h
+	$(PAR) -DSTRATEJI=3 -DYONTEM_ADI=\"ic_periyot\"
+bls_icice: bls_paralel.c $(BENCH)/bench.h
+	$(PAR) -DSTRATEJI=4 -DYONTEM_ADI=\"ic_ice\"
+
+STRATEJILER = bls_paralel bls_dis_static bls_dis_dyn bls_dis_guided bls_dis_lpt bls_ic bls_icice
+stratejiler: $(STRATEJILER)
 
 # ---------------------------------------------------------------- sentetik girdiler
 # Depoya konmaz; her makinede aynı tohumla aynı dosya üretilir.
@@ -37,9 +61,9 @@ dogrula: bls_seri kucuk.lcb
 	$(PY) degerlendir.py --aday kucuk_seri.csv --gercek kucuk_gercek.csv
 
 clean:
-	rm -f bls_seri *.o
+	rm -f bls_seri $(STRATEJILER) *.o
 
 temizle: clean
 	rm -f *.lcb *_gercek.csv *_toi.csv *_seri.csv
 
-.PHONY: all veri ref dogrula clean temizle
+.PHONY: all veri ref dogrula clean temizle stratejiler
