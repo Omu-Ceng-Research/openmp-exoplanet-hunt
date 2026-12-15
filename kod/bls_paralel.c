@@ -52,6 +52,9 @@ enum { STR_SERI, STR_DIS, STR_IC, STR_LPT, STR_Z4_TASK, STR_Z4_IC_ICE };
 #  define STRATEJI STR_IC
 #elif defined(YONTEM_lpt)
 #  define STRATEJI STR_LPT
+#elif defined(YONTEM_lpt_tarama)
+#  define STRATEJI STR_LPT
+#  define LPT_ANAHTAR_TARAMA
 #elif defined(YONTEM_z4_task)
 #  define STRATEJI STR_Z4_TASK
 #elif defined(YONTEM_z4_ic_ice)
@@ -67,6 +70,16 @@ enum { STR_SERI, STR_DIS, STR_IC, STR_LPT, STR_Z4_TASK, STR_Z4_IC_ICE };
 /* isle_dis her derlemede derlenir; dış strateji seçilmediğinde de geçerli bir değer alır. */
 #ifndef DIS_SCHEDULE
 #  define DIS_SCHEDULE static
+#endif
+
+/* İ1 (simd) stratejiden bağımsız bir derleme seçeneğidir: make bls_paralel YONTEM=<ad> SIMD=c
+ * BLS_SIMD ile dallanmasız tarama varyantını (BLS_TARAMA_c) tanımlar; yöntem adı <ad>_simd_c
+ * olur. SIMD verilmezse çekirdek bls_seri.c'dekiyle aynı kalır. İki makro birlikte verilir. */
+#if defined(BLS_SIMD) && !defined(BLS_TARAMA_c)
+#  error "SIMD değeri bilinmiyor; derleme: make bls_paralel YONTEM=<ad> SIMD=c"
+#endif
+#if defined(BLS_TARAMA_c) && !defined(BLS_SIMD)
+#  error "BLS_TARAMA_c yalnız BLS_SIMD ile kullanılır; derleme: make bls_paralel YONTEM=<ad> SIMD=c"
 #endif
 
 /* ------------------------------------------------------------------ veri yapıları */
@@ -315,7 +328,20 @@ static int onbin(double *tt, float *x, int m, double b)
 }
 
 /* ------------------------------------------------------------------ BLS çekirdeği */
-typedef struct { double *S, *C; } Tampon;    /* katlanmış kutular + önek toplamları */
+/* S, C: katlanmış kutular + önek toplamları. B: İ1'de nokta başına kutu indeksi (yalnız
+ * BLS_SIMD ile ayrılır, yoksa NULL); boyu yıldızın kullanılan nokta sayısından küçük olamaz. */
+typedef struct { double *S, *C; int *B; } Tampon;
+
+/* İ1 kutu indeksi tamponu: BLS_SIMD yoksa ayrılmaz (NULL; free(NULL) zararsızdır). */
+static int *kutu_indeksi_ayir(size_t nokta)
+{
+#if defined(BLS_SIMD)
+    return bellek_ayir(nokta, sizeof(int), "BLS kutu indeksleri B");
+#else
+    (void)nokta;
+    return NULL;
+#endif
+}
 
 /* Frekans ızgarası: f_k = fmin * (1 + eps)^k, eps = kutu / (2 T). Faz kayması tüm taban
  * boyunca yarım kutuyu geçmez. Her f_k doğrudan k'dan hesaplanır (bağımlılık yok). */
@@ -334,7 +360,98 @@ static int izgara(const Ayar *a, double taban, double *fmin, double *lnadim)
     return (int)izgara_boyu(a, taban, fmin, lnadim);
 }
 
-/* Tek periyot için BLS: en iyi güç (s^2 / (r (N - r))), başlangıç kutusu ve süre indeksi. */
+#if defined(BLS_SIMD)
+/* int'e kesmenin tanımlı olduğu üst sınır (2^31, C11 6.3.1.4). */
+#define KESME_UST 2147483648.0
+
+/* İ1 katlama (README §4 İ1): iki döngü.
+ * 1. döngü yalnız kutu indeksini hesaplar ve simd ile vektörleşir. GCC 13.3 floor'u ödev
+ *    bayraklarıyla vektörleştirmiyor (yalnız -fno-trapping-math ile; deney 2026-12-13), int'e
+ *    kesmeyi GCC ve Clang vektörleştiriyor. Bu yüzden floor(u) kesmeyle taklit edilir:
+ *    fl = (double)(int)u sıfıra doğru keser; fl > u yalnız tamsayı olmayan negatif u'da olur ve
+ *    o zaman fl - 1 alınır. |u| < 2^31 için fl tam olarak floor(u)'dur, u -= fl de seri
+ *    koddakiyle aynı işlemdir. Negatif u olasıdır: onbin'de kutu ortalamaları yuvarlamayla
+ *    birkaç ulp ters sıralanabilir (tt[1] < tt[0] = t_ref); düz kesme orada floor'dan ayrılır.
+ *    Sınır: zamanlar zaman_denetle'den beri artan sıradadır, onbin'in bozabileceği sıra yalnız
+ *    yuvarlama düzeyindedir; bu yüzden |u| en çok son noktadaki değerden ihmal edilebilir
+ *    ölçüde büyüktür. Denetim yarım sınırla (2^30) yapılır, aşılırsa seri koddaki floor
+ *    kullanılır. Diğer işlemler ve sıraları seri katlamayla aynıdır; üst sınır denetimi
+ *    dallanma yerine seçmeli atamadır ve tamsayıda aynı sonucu verir.
+ * 2. döngü saçılımlı toplamadır: iki nokta aynı kutuya düşebildiği için vektörleşmez ve seri
+ *    koddaki i sırasıyla çalışır. B seri indekslerle aynı olduğundan S ve C de bit düzeyinde
+ *    aynıdır (README §6). B, S, C çağıran thread'in tamponudur; simd şeritleri yalnız B[i]'ye
+ *    yazar. */
+static void katla_simd(const double *restrict tt, const float *restrict x, int m, double f,
+                       double nbf, double t_ref, int nb, int *restrict B,
+                       double *restrict S, double *restrict C)
+{
+    if ((tt[m - 1] - t_ref) * f < 0.5 * KESME_UST) {
+        #pragma omp simd
+        for (int i = 0; i < m; i++) {
+            double u = (tt[i] - t_ref) * f;
+            double fl = (double)(int)u;
+            fl -= (fl > u) ? 1.0 : 0.0;
+            u -= fl;
+            int b = (int)(u * nbf);
+            B[i] = (b < nb ? b : nb - 1) + 1;
+        }
+    } else {
+        for (int i = 0; i < m; i++) {
+            double u = (tt[i] - t_ref) * f;
+            u -= floor(u);
+            int b = (int)(u * nbf);
+            B[i] = (b < nb ? b : nb - 1) + 1;
+        }
+    }
+    for (int i = 0; i < m; i++) {
+        S[B[i]] += x[i];
+        C[B[i]] += 1.0;
+    }
+}
+
+#if defined(BLS_TARAMA_c)
+/* İ1 kutu tarama, varyant C: dallanmasız ve sıralı. Seri taramadaki koşullar ve iyileşme
+ * karşılaştırması (s^2 > en q, çapraz çarpım) aynı sırayla değerlendirilir, güncelleme seçmeli
+ * atamadır; bu yüzden seçilen (j, d) ve en seri sürümle aynıdır. Kaynakta bölme her j'de
+ * yazılır, sonucu yalnız iyileşmede kullanılır (geçersiz j'de q = 0 olabilir, sonuç atılır).
+ * Makine kodu derleyiciye bağlıdır: 2026-12-13 asm incelemesinde Clang 18 dallanmasız kod
+ * (her j'de bölme) üretti, GCC 13.3 seçmeli atamayı yeniden dallanmaya çevirdi (bölme yalnız
+ * iyileşmede). Sonuç ikisinde de aynıdır.
+ * s ve r en iyi (j, d) için taramadan sonra aynı farklarla yeniden hesaplanır. İyileşme yoksa
+ * çıktılardan yalnız *j_en = -1 yazılır (seri sürümde olduğu gibi). */
+static double tara_dallanmasiz(const double *S, const double *C, int m, int nb, const Ayar *a,
+                               int *j_en, int *d_en, double *s_en, double *r_en)
+{
+    const double N = (double)m;
+    double en = 0.0;
+    int j_iyi = -1, d_iyi = 0;
+    for (int d = 0; d < a->nsure; d++) {
+        int k = a->kutu_sure[d];
+        if (k > a->qmax * nb) break;
+        for (int j = 0; j < nb; j++) {
+            double s = S[j + k] - S[j], r = C[j + k] - C[j];
+            double q = r * (N - r);
+            int iyi = (s < 0.0) & (r >= 3.0) & (r < N) & (s * s > en * q);
+            double g = s * s / q;
+            en = iyi ? g : en;
+            j_iyi = iyi ? j : j_iyi;
+            d_iyi = iyi ? d : d_iyi;
+        }
+    }
+    *j_en = j_iyi;
+    if (j_iyi >= 0) {
+        int k = a->kutu_sure[d_iyi];
+        *d_en = d_iyi;
+        *s_en = S[j_iyi + k] - S[j_iyi];
+        *r_en = C[j_iyi + k] - C[j_iyi];
+    }
+    return en;
+}
+#endif
+#endif
+
+/* Tek periyot için BLS: en iyi güç (s^2 / (r (N - r))), başlangıç kutusu ve süre indeksi.
+ * BLS_SIMD yoksa gövde bls_seri.c'dekiyle aynıdır; varsa katlama ve tarama İ1 sürümleridir. */
 static double bls_periyot(const double *tt, const float *x, int m, double P, const Ayar *a,
                           Tampon *tb, int *j_en, int *d_en, double *s_en, double *r_en)
 {
@@ -345,9 +462,11 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     memset(S, 0, (size_t)(nb + kmax + 1) * sizeof(double));
     memset(C, 0, (size_t)(nb + kmax + 1) * sizeof(double));
 
-    /* Katlama: her nokta bir faz kutusuna eklenir.
-     * TODO(OpenMP) [simd]: faz/kutu indeksini ayrı bir döngüde #pragma omp simd ile hesaplayın;
-     * saçılımlı toplama (S[b] += ...) ayrı döngüde kalsın. */
+#if defined(BLS_SIMD)
+    if (!tb->B) olumcul("BLS_SIMD: kutu indeksi tamponu ayrılmamış (kutu_indeksi_ayir)");
+    katla_simd(tt, x, m, f, nbf, t_ref, nb, tb->B, S, C);
+#else
+    /* Katlama: her nokta bir faz kutusuna eklenir (İ1 sürümü katla_simd). */
     for (int i = 0; i < m; i++) {
         double u = (tt[i] - t_ref) * f;
         u -= floor(u);
@@ -356,17 +475,21 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
         S[b + 1] += x[i];
         C[b + 1] += 1.0;
     }
+#endif
     /* Halka sarması için ilk kmax kutuyu sona kopyala, sonra önek toplamı al. */
     for (int b = 0; b < kmax; b++) { S[nb + 1 + b] = S[1 + b]; C[nb + 1 + b] = C[1 + b]; }
     for (int b = 1; b <= nb + kmax; b++) { S[b] += S[b - 1]; C[b] += C[b - 1]; }
 
+#if defined(BLS_TARAMA_c)
+    return tara_dallanmasiz(S, C, m, nb, a, j_en, d_en, s_en, r_en);
+#else
     const double N = (double)m;
     double en = 0.0;
     *j_en = -1;
     for (int d = 0; d < a->nsure; d++) {
         int k = a->kutu_sure[d];
         if (k > a->qmax * nb) break;
-        /* TODO(OpenMP) [simd]: bu iç döngü dallanmasız yazılırsa vektörleşir (max indirgemesi). */
+        /* İ1 sürümü tara_dallanmasiz (BLS_TARAMA_c). */
         for (int j = 0; j < nb; j++) {
             double s = S[j + k] - S[j], r = C[j + k] - C[j];
             if (s < 0.0 && r >= 3.0 && r < N) {
@@ -376,6 +499,7 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
         }
     }
     return en;
+#endif
 }
 
 /* Bulunan en iyi (P, t0, süre) için aday özelliklerini hesaplar.
@@ -593,7 +717,8 @@ static void yildiz_ara_seri(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *d
      * özel olmalı (paralel bölgenin içinde ayırın). sr[k] her k için bağımsızdır. */
     const size_t tb_boy = (size_t)sp.nbmax + (size_t)sp.kmax + 2;
     Tampon tb = { bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S"),
-                  bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C") };
+                  bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C"),
+                  kutu_indeksi_ayir((size_t)m) };
     for (int k = 0; k < sp.nf; k++) {
         double P = 1.0 / (sp.fmin * exp(k * sp.lnadim));
         int j, d; double s, r;
@@ -605,7 +730,7 @@ static void yildiz_ara_seri(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *d
     en_iyi_bul(sp.srd, sp.nf, &k_en, &top, &top2);
     yildiz_bitir(tt, x, m, a, &tb, &sp, k_en, top, top2, c);
 
-    free(tb.S); free(tb.C); spektrum_teslim(&sp, dokum_yeri); free(tt); free(x);
+    free(tb.S); free(tb.C); free(tb.B); spektrum_teslim(&sp, dokum_yeri); free(tt); free(x);
 }
 
 /* ------------------------------------------------------------------ tüm paket */
@@ -751,10 +876,76 @@ static void isle_ic(Is *is)
 }
 
 /* İ2: LPT sıralaması (yıldızlar tahmini maliyete göre azalan sırada, dynamic,1).
- * TODO(OpenMP) [İ2]. */
+ * En pahalı yıldızlar önce başlatılır; böylece büyük bir yıldız sona kalıp diğer thread'ler
+ * boşta beklerken tek başına çalışmaz (liste zamanlaması, Graham'ın LPT kuralı).
+ *
+ * Maliyet anahtarı yönteme göre seçilir:
+ *   YONTEM=lpt         README §4'teki n × T anahtarı (İ2'nin ana sonucu).
+ *   YONTEM=lpt_tarama  n × nf + tarama. README §2'deki maliyet ifadesine,
+ *                      n_periyot × (N + 6 nb), daha yakındır: n × T yalnız katlama işini sayar,
+ *                      her periyottaki kutu taraması ise nokta sayısından bağımsızdır ve
+ *                      periyotla büyür. nf: periyot sayısı (izgara_boyu); tarama: bütün periyot
+ *                      ve sürelerde taranan kutu sayısı, aşağıdaki kapalı biçimle
+ *                      (bls_periyot'taki k <= qmax × nb sınırı dahil).
+ * Anahtar ham verinin n'si ve tabanıyla, detrend ve --onbin öncesinde hesaplanır. --onbin
+ * açıkken katlama terimi büyür (ör. 2 dk kadans, 10 dk kutu ile ~5 kat); bu yalnız sırayı, yani
+ * hızı etkiler, sonucu değil.
+ *
+ * Sıralama yalnız başlatma sırasını değiştirir: her yıldız yine yildiz_ara_seri ile hesaplanır
+ * ve sonucunu c[k]'ya yazar, bu yüzden sonuç seri sürümle bit düzeyinde aynıdır. Eşit maliyette
+ * küçük k önce gelir (sıra deterministik). */
+typedef struct { double maliyet; int k; } LptSira;
+
+static int lpt_karsilastir(const void *p, const void *q)
+{
+    const LptSira *a = p, *b = q;
+    if (a->maliyet != b->maliyet) return a->maliyet < b->maliyet ? 1 : -1;   /* azalan */
+    return (a->k > b->k) - (a->k < b->k);                                   /* eşitlikte küçük k */
+}
+
+static double lpt_maliyet(const Yildiz *y, const Ayar *a)
+{
+    if (y->gecersiz || y->n < 2) return 0.0;               /* bu yıldızlar BLS'e girmez */
+    const double taban = y->t[y->n - 1] - y->t[0];         /* zamanlar artan sırada */
+    if (!(taban > 0.0)) return 0.0;
+#ifndef LPT_ANAHTAR_TARAMA
+    (void)a;
+    return (double)y->n * taban;
+#else
+    double fmin, lnadim;
+    const double nf = izgara_boyu(a, taban, &fmin, &lnadim);
+    /* Böyle bir yıldızı büyük olasılıkla egri_yeterli atlar; yanılırsa yalnız sıra etkilenir. */
+    if (!(nf >= 1.0)) return 0.0;
+    const double pmax = 1.0 / fmin;
+    double tarama = 0.0;
+    for (int d = 0; d < a->nsure; d++) {
+        double p_alt = a->kutu_sure[d] * a->kutu_gun / a->qmax;   /* süre d'nin taranabildiği en kısa periyot */
+        if (p_alt < a->pmin) p_alt = a->pmin;
+        if (pmax > p_alt) tarama += pmax - p_alt;
+    }
+    tarama /= a->kutu_gun * lnadim;
+    return (double)y->n * nf + tarama;
+#endif
+}
+
 static void isle_lpt(Is *is)
 {
-    isle_seri(is);
+    int m = is->m;
+    LptSira *sira = bellek_ayir((size_t)m, sizeof *sira, "LPT sırası");
+    for (int k = 0; k < m; k++) {
+        sira[k].maliyet = lpt_maliyet(&is->y[k], is->a);
+        sira[k].k = k;
+    }
+    qsort(sira, (size_t)m, sizeof *sira, lpt_karsilastir);
+
+    /* sira, 0..m-1'in bir permütasyonudur: her c[k] ve döküm yeri tek iterasyonda yazılır,
+     * yarış yok. */
+    #pragma omp parallel for default(none) shared(is, sira, m) schedule(dynamic, 1)
+    for (int i = 0; i < m; i++) {
+        const int k = sira[i].k;
+        yildiz_ara_seri(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k));
+    }
+    free(sira);
 }
 
 /* ------------------------------------------------------------------ Z4 aday B
@@ -806,13 +997,24 @@ static size_t tampon_ust_siniri(const Is *is)
     return (size_t)boy;
 }
 
+/* İ1 kutu indeksi tamponunun boyu: paketteki en büyük ham nokta sayısı. Bir yıldızın kullanılan
+ * nokta sayısı m (detrend ve onbin'den sonra) ham n'yi aşamaz (yildiz_hazirla n'lik dizilere
+ * yazar), bu yüzden bu sınır her yıldıza yeter. */
+static size_t nokta_ust_siniri(const Is *is)
+{
+    size_t en_cok = 0;
+    for (int k = 0; k < is->m; k++)
+        if (!is->y[k].gecersiz && (size_t)is->y[k].n > en_cok) en_cok = (size_t)is->y[k].n;
+    return en_cok;
+}
+
 /* Tampon kuralı (güvenlik): bir thread'in tamponu yalnız task scheduling point içermeyen kodda
  * kullanılır: taskloop gövdesindeki bls_periyot ve yıldız task'ındaki yildiz_bitir. Task'lar
  * tied olduğundan (untied kullanılmaz) böyle bir parça başka bir task tarafından kesilemez;
  * aynı thread'de tamponun iki kullanıcısı üst üste binemez. Bu fonksiyonlara scheduling point
  * (task, taskwait, taskyield, barrier, ...) eklenirse kural bozulur. */
 static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri,
-                            Tampon *tamponlar, size_t tb_boy)
+                            Tampon *tamponlar, size_t tb_boy, size_t nokta_ust)
 {
     if (y->gecersiz) { aday_kimlik(y, 0, c); return; }      /* zaman denetimi (paket_oku) */
     double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
@@ -829,6 +1031,17 @@ static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *d
                  (long long)y->tic, sp.nbmax + sp.kmax + 2, tb_boy);
         olumcul(mesaj);
     }
+#if defined(BLS_SIMD)
+    /* İ1 kutu indeksi tamponu B için aynı denetim (m <= n <= nokta_ust beklenir). */
+    if ((size_t)m > nokta_ust) {
+        char mesaj[128];
+        snprintf(mesaj, sizeof mesaj, "z4_task: TIC %lld için kutu indeksi tamponu yetersiz (%d > %zu)",
+                 (long long)y->tic, m, nokta_ust);
+        olumcul(mesaj);
+    }
+#else
+    (void)nokta_ust;
+#endif
 
     /* Periyot döngüsü: her sr[k] yildiz_ara_seri'deki ifadeyle, tek bir blokta hesaplanır;
      * işlem sırası değişmediği için spektrum seri sürümle bit düzeyinde aynıdır (README §6).
@@ -861,15 +1074,16 @@ static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *d
 static void isle_z4_task(Is *is)
 {
     const size_t tb_boy = tampon_ust_siniri(is);
+    const size_t nokta_ust = nokta_ust_siniri(is);
     const int ayrilan = omp_get_max_threads();
     /* Yalnız işaretçi dizisi; tamponların kendisi bölgede, her thread'ce ayrılır. */
     Tampon *tamponlar = bellek_ayir((size_t)ayrilan, sizeof(Tampon), "z4_task tampon dizisi");
 
     /* Paylaşım: is (y, a salt okunur; c[k] ve dokum[k] yalnız k. yıldızın task'ınca yazılır),
-     * tamponlar (t. eleman yalnız t. thread'ce yazılır ve kullanılır), tb_boy ve ayrilan salt
+     * tamponlar (t. eleman yalnız t. thread'ce yazılır ve kullanılır), tb_boy, nokta_ust ve ayrilan salt
      * okunur. Yıldız task'ları single içinde üretilir; single sonundaki örtük bariyer bütün
      * task'ları (ve taskloop bloklarını) bekler. */
-    #pragma omp parallel default(none) shared(is, tamponlar, tb_boy, ayrilan)
+    #pragma omp parallel default(none) shared(is, tamponlar, tb_boy, nokta_ust, ayrilan)
     {
         /* omp_get_max_threads takım boyunun üst sınırıdır; yine de varsayıma dayanmamak için
          * denetlenir, aşılırsa dizinin dışına yazmak yerine durulur. */
@@ -877,15 +1091,17 @@ static void isle_z4_task(Is *is)
         const int t = omp_get_thread_num();
         tamponlar[t].S = bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S");
         tamponlar[t].C = bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C");
+        tamponlar[t].B = kutu_indeksi_ayir(nokta_ust);
         #pragma omp barrier            /* bütün tamponlar hazır olmadan task başlamaz */
 
         #pragma omp single
         for (int k = 0; k < is->m; k++) {
-            #pragma omp task default(none) firstprivate(k) shared(is, tamponlar, tb_boy)
-            yildiz_ara_task(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k), tamponlar, tb_boy);
+            #pragma omp task default(none) firstprivate(k) shared(is, tamponlar, tb_boy, nokta_ust)
+            yildiz_ara_task(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k), tamponlar, tb_boy,
+                            nokta_ust);
         }
 
-        free(tamponlar[t].S); free(tamponlar[t].C);
+        free(tamponlar[t].S); free(tamponlar[t].C); free(tamponlar[t].B);
     }
     free(tamponlar);
 }

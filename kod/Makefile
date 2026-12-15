@@ -51,8 +51,13 @@ temizle: clean
 # Hedef her çağrıda yeniden derlenir: YONTEM değiştiğinde eski ikilinin "güncel" sayılıp
 # ölçümün yanlış stratejiyle alınmasını önler. Ölçümde ortamda CFLAGS tanımlı olmamalıdır
 # (yukarıdaki CFLAGS ?= ödev bayraklarını verir).
+# İ1: SIMD=c simd katlamayı ve dallanmasız taramayı ekler (her stratejiyle):
+# make bls_paralel YONTEM=z4_task SIMD=c -> yöntem adı z4_task_simd_c. SIMD verilmezse derleme
+# değişmez.
+YONTEM_KAYIT = $(YONTEM)$(if $(SIMD),_simd_$(SIMD))
+SIMD_BAYRAK  = $(if $(SIMD),-DBLS_SIMD -DBLS_TARAMA_$(SIMD))
 bls_paralel: bls_paralel.c $(BENCH)/bench.h
 	$(if $(YONTEM),,$(error YONTEM verilmedi: make bls_paralel YONTEM=<ad>))
-	$(CC) $(CFLAGS) -I$(BENCH) -DYONTEM_ADI=\"$(YONTEM)\" -DYONTEM_$(YONTEM) -o $@ $< -lm
+	$(CC) $(CFLAGS) -I$(BENCH) -DYONTEM_ADI=\"$(YONTEM_KAYIT)\" -DYONTEM_$(YONTEM) $(SIMD_BAYRAK) -o $@ $< -lm
 
 .PHONY: bls_paralel
