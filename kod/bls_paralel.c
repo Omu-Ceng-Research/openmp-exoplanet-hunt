@@ -402,6 +402,20 @@ static int *kutu_indeksi_ayir(size_t nokta)
 #endif
 }
 
+/* Bir thread'in BLS tamponu: S ve C boy elemanlı, B nokta elemanlı (yalnız BLS_SIMD ile). */
+static Tampon tampon_ayir(size_t boy, size_t nokta)
+{
+    Tampon tb = { bellek_ayir(boy, sizeof(double), "BLS tamponu S"),
+                  bellek_ayir(boy, sizeof(double), "BLS tamponu C"),
+                  kutu_indeksi_ayir(nokta) };
+    return tb;
+}
+
+static void tampon_birak(Tampon *tb)
+{
+    free(tb->S); free(tb->C); free(tb->B);
+}
+
 /* Frekans ızgarası: f_k = fmin * (1 + eps)^k, eps = kutu / (2 T). Faz kayması tüm taban
  * boyunca yarım kutuyu geçmez. Her f_k doğrudan k'dan hesaplanır (bağımlılık yok). */
 static double izgara_boyu(const Ayar *a, double taban, double *fmin, double *lnadim)
@@ -673,6 +687,12 @@ static void spektrum_birak(Spektrum *sp)
     free(sp->sr); free(sp->srd);
 }
 
+/* Izgaranın k. periyodu (gün): f_k = fmin * exp(k * lnadim), P_k = 1 / f_k. */
+static double periyot_k(const Spektrum *sp, int k)
+{
+    return 1.0 / (sp->fmin * exp(k * sp->lnadim));
+}
+
 /* Spektrum düzeltme yardımcıları: q. medyan ve k. düzeltilmiş değer. Seri (spektrum_duzelt) ve
  * iç (yildiz_ara_ic) yollar ifadeyi tek kaynaktan kullanır. Derleyici yardımcıları iki yerde de
  * satır içine açabildiğinden bölmek tek başına aynı işlem sırasını garanti etmez; bit eşitliği
@@ -744,7 +764,7 @@ static void yildiz_bitir(const double *tt, const float *x, int m, const Ayar *a,
     const int nf = sp->nf;
     double ort = top / nf, std = sqrt(fmax(top2 / nf - ort * ort, 1e-30));
 
-    double P = 1.0 / (sp->fmin * exp(k_en * sp->lnadim));
+    double P = periyot_k(sp, k_en);
     int j, d; double s, r;
     bls_periyot(tt, x, m, P, a, tb, &j, &d, &s, &r);
     if (j < 0) { j = 0; d = 0; }                     /* geçerli kutu yok (çok kısa eğri) */
@@ -767,37 +787,68 @@ static void spektrum_teslim(Spektrum *sp, Spektrum *dokum_yeri)
     else spektrum_birak(sp);
 }
 
+/* Yıldızın ortak ön parçası (bütün yıldız fonksiyonları): geçersiz yıldızı eler, detrend ve
+ * önceden binleme, yeterlilik denetimi, periyot ızgarası ve spektrum dizileri.
+ * Dönüş: kullanılan nokta sayısı m. 0 ise yıldız BLS'e girmez: c sıfırlı satırdır ve bellek
+ * bırakılmıştır (egri_yeterli m >= 2 ister, bu yüzden 0 geçerli bir m değildir). m > 0 ise
+ * *tt_cikis, *x_cikis ve sp yildiz_birak ile bırakılır. */
+static int yildiz_basla(const Yildiz *y, const Ayar *a, DetrendYolu yol, double **tt_cikis,
+                        float **x_cikis, Spektrum *sp, Aday *c)
+{
+    if (y->gecersiz) { aday_kimlik(y, 0, c); return 0; }   /* zaman denetimi (paket_oku) */
+    double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
+    float *x = bellek_ayir((size_t)y->n, sizeof(float), "detrend akıları");
+    int m = yildiz_hazirla(y, a, yol, tt, x, c);
+    if (!egri_yeterli(tt, m, a)) { free(tt); free(x); return 0; }
+    spektrum_hazirla(sp, tt, m, a);
+    *tt_cikis = tt; *x_cikis = x;
+    return m;
+}
+
+/* Yıldızın ortak sonu: spektrum teslim edilir (spektrum_teslim), eğri dizileri bırakılır. */
+static void yildiz_birak(Spektrum *sp, Spektrum *dokum_yeri, double *tt, float *x)
+{
+    spektrum_teslim(sp, dokum_yeri);
+    free(tt); free(x);
+}
+
+/* SR(P_k). Bütün periyot döngüleri (seri, iç, z4_task) bu fonksiyonu çağırır; böylece her
+ * SR(P_k) aynı ifadeyle hesaplanır (README §6). */
+static double sr_k(const double *tt, const float *x, int m, const Spektrum *sp, int k,
+                   const Ayar *a, Tampon *tb)
+{
+    int j, d; double s, r;
+    return sqrt(bls_periyot(tt, x, m, periyot_k(sp, k), a, tb, &j, &d, &s, &r));
+}
+
+/* Seri düzeltme ve indirgeme, en iyi periyotta son BLS ve aday özellikleri (seri yol ve
+ * z4_task; iç yol bu adımları paralel yapar, sonra yalnız yildiz_bitir'i çağırır). */
+static void yildiz_sonuclandir(const double *tt, const float *x, int m, const Ayar *a,
+                               Tampon *tb, Spektrum *sp, Aday *c)
+{
+    spektrum_duzelt(sp);
+    int k_en; double top, top2;
+    en_iyi_bul(sp->srd, sp->nf, &k_en, &top, &top2);
+    yildiz_bitir(tt, x, m, a, tb, sp, k_en, top, top2, c);
+}
+
 /* ------------------------------------------------------------------ yıldız (seri yol)
  * bls_seri.c'deki yildiz_ara ile aynı hesap; yukarıdaki parçalarla yazılmıştır.
  * dokum_yeri NULL değilse spektrum oraya devredilir (spektrum_teslim). */
 static void yildiz_ara_seri(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri)
 {
-    if (y->gecersiz) { aday_kimlik(y, 0, c); return; }      /* zaman denetimi (paket_oku) */
-    double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
-    float *x = bellek_ayir((size_t)y->n, sizeof(float), "detrend akıları");
-    int m = yildiz_hazirla(y, a, DETREND_SERI, tt, x, c);
-    if (!egri_yeterli(tt, m, a)) { free(tt); free(x); return; }
-
-    Spektrum sp;
-    spektrum_hazirla(&sp, tt, m, a);
+    double *tt; float *x; Spektrum sp;
+    const int m = yildiz_basla(y, a, DETREND_SERI, &tt, &x, &sp, c);
+    if (m == 0) return;
 
     /* Periyot döngüsü seri; paralel sürümleri yildiz_ara_ic ve yildiz_ara_task. */
-    const size_t tb_boy = (size_t)sp.nbmax + (size_t)sp.kmax + 2;
-    Tampon tb = { bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S"),
-                  bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C"),
-                  kutu_indeksi_ayir((size_t)m) };
-    for (int k = 0; k < sp.nf; k++) {
-        double P = 1.0 / (sp.fmin * exp(k * sp.lnadim));
-        int j, d; double s, r;
-        sp.sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tb, &j, &d, &s, &r));
-    }
+    Tampon tb = tampon_ayir((size_t)sp.nbmax + (size_t)sp.kmax + 2, (size_t)m);
+    for (int k = 0; k < sp.nf; k++)
+        sp.sr[k] = sr_k(tt, x, m, &sp, k, a, &tb);
 
-    spektrum_duzelt(&sp);
-    int k_en; double top, top2;
-    en_iyi_bul(sp.srd, sp.nf, &k_en, &top, &top2);
-    yildiz_bitir(tt, x, m, a, &tb, &sp, k_en, top, top2, c);
-
-    free(tb.S); free(tb.C); free(tb.B); spektrum_teslim(&sp, dokum_yeri); free(tt); free(x);
+    yildiz_sonuclandir(tt, x, m, a, &tb, &sp, c);
+    tampon_birak(&tb);
+    yildiz_birak(&sp, dokum_yeri, tt, x);
 }
 
 /* ------------------------------------------------------------------ tüm paket */
@@ -860,14 +911,9 @@ static void isle_dis(Is *is)
 static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri,
                           DetrendYolu detrend_yolu)
 {
-    if (y->gecersiz) { aday_kimlik(y, 0, c); return; }
-    double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
-    float *x = bellek_ayir((size_t)y->n, sizeof(float), "detrend akıları");
-    int m = yildiz_hazirla(y, a, detrend_yolu, tt, x, c);
-    if (!egri_yeterli(tt, m, a)) { free(tt); free(x); return; }
-
-    Spektrum sp;
-    spektrum_hazirla(&sp, tt, m, a);
+    double *tt; float *x; Spektrum sp;
+    int m = yildiz_basla(y, a, detrend_yolu, &tt, &x, &sp, c);
+    if (m == 0) return;
 
     const size_t tb_boy = (size_t)sp.nbmax + (size_t)sp.kmax + 2;
     const int nf = sp.nf;
@@ -883,19 +929,12 @@ static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dok
     #pragma omp parallel default(none) \
         shared(sp, tt, x, m, a, tb_boy, nf, na, med, en_iyi, top, top2, c)
     {
-        Tampon tb = {
-            bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S"),
-            bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C"),
-            kutu_indeksi_ayir((size_t)m)
-        };
+        Tampon tb = tampon_ayir(tb_boy, (size_t)m);
 
-        /* Z2: periyot döngüsü (her SR(P_k) seri yolla aynı işlem sırasıyla hesaplanır) */
+        /* Z2: periyot döngüsü (her SR(P_k) seri yolla aynı ifadeyle, sr_k) */
         #pragma omp for schedule(dynamic, IC_CHUNK)
-        for (int k = 0; k < nf; k++) {
-            double P = 1.0 / (sp.fmin * exp(k * sp.lnadim));
-            int j, d; double s, r;
-            sp.sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tb, &j, &d, &s, &r));
-        }
+        for (int k = 0; k < nf; k++)
+            sp.sr[k] = sr_k(tt, x, m, &sp, k, a, &tb);
 
         /* Spektrum düzeltme: her thread kendi medyan tamponunu kullanır */
         double *tp = bellek_ayir(2 * SPEKTRUM_YARIM + 1, sizeof(double), "medyan tamponu");
@@ -927,15 +966,11 @@ static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dok
             yildiz_bitir(tt, x, m, a, &tb, &sp, en_iyi.indeks, top, top2, c);
         }
 
-        free(tb.S);
-        free(tb.C);
-        free(tb.B);
+        tampon_birak(&tb);
     }
 
     free(med);
-    spektrum_teslim(&sp, dokum_yeri);
-    free(tt);
-    free(x);
+    yildiz_birak(&sp, dokum_yeri, tt, x);
 }
 
 /* Z2 + Z3 yolu: paketteki yıldızları sırayla gezer, her yıldızın içini yildiz_ara_ic ile çözer. */
@@ -1079,21 +1114,18 @@ static size_t nokta_ust_siniri(const Is *is)
 }
 
 /* Tampon kuralı (güvenlik): bir thread'in tamponu yalnız task scheduling point içermeyen kodda
- * kullanılır: taskloop gövdesindeki bls_periyot ve yıldız task'ındaki yildiz_bitir. Task'lar
- * tied olduğundan (untied kullanılmaz) böyle bir parça başka bir task tarafından kesilemez;
+ * kullanılır: taskloop gövdesindeki sr_k (bls_periyot) ve yıldız task'ındaki
+ * yildiz_sonuclandir. Task'lar tied olduğundan (untied kullanılmaz) böyle bir parça başka bir
+ * task tarafından kesilemez;
  * aynı thread'de tamponun iki kullanıcısı üst üste binemez. Bu fonksiyonlara scheduling point
  * (task, taskwait, taskyield, barrier, ...) eklenirse kural bozulur. */
 static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri,
                             Tampon *tamponlar, size_t tb_boy, size_t nokta_ust)
 {
-    if (y->gecersiz) { aday_kimlik(y, 0, c); return; }      /* zaman denetimi (paket_oku) */
-    double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
-    float *x = bellek_ayir((size_t)y->n, sizeof(float), "detrend akıları");
-    int m = yildiz_hazirla(y, a, DETREND_SERI, tt, x, c);
-    if (!egri_yeterli(tt, m, a)) { free(tt); free(x); return; }
+    double *tt; float *x; Spektrum sp;
+    int m = yildiz_basla(y, a, DETREND_SERI, &tt, &x, &sp, c);
+    if (m == 0) return;
 
-    Spektrum sp;
-    spektrum_hazirla(&sp, tt, m, a);
     /* Paylaşılan tampon bu yıldıza yetmiyorsa sınır dışına yazmak yerine dur (CERT ARR30-C). */
     if ((size_t)sp.nbmax + (size_t)sp.kmax + 2 > tb_boy) {
         char mesaj[128];
@@ -1113,7 +1145,7 @@ static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *d
     (void)nokta_ust;
 #endif
 
-    /* Periyot döngüsü: her sr[k] yildiz_ara_seri'deki ifadeyle, tek bir blokta hesaplanır;
+    /* Periyot döngüsü: her sr[k] yildiz_ara_seri'deki ifadeyle (sr_k), tek bir blokta hesaplanır;
      * işlem sırası değişmediği için spektrum seri sürümle bit düzeyinde aynıdır (README §6).
      * sp, tt, x yıldız task'ının yerel verisidir; bloklar yalnız okur, sr[k]'ye tek blok yazar.
      * taskloop'un örtük taskgroup'u bütün blokları bekler.
@@ -1125,20 +1157,13 @@ static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *d
         shared(sp, tt, x, m, a, tamponlar, nf)
     for (unsigned ku = 0; ku < nf; ku++) {
         const int k = (int)ku;
-        Tampon *tb = &tamponlar[omp_get_thread_num()];
-        double P = 1.0 / (sp.fmin * exp(k * sp.lnadim));
-        int j, d; double s, r;
-        sp.sr[k] = sqrt(bls_periyot(tt, x, m, P, a, tb, &j, &d, &s, &r));
+        sp.sr[k] = sr_k(tt, x, m, &sp, k, a, &tamponlar[omp_get_thread_num()]);
     }
 
     /* Düzeltme ve indirgeme yıldız task'ı içinde seri çalışır: toplamlar seri sırayla,
      * argmax eşitlikte küçük k ile (seri sürümle aynı sonuç). */
-    spektrum_duzelt(&sp);
-    int k_en; double top, top2;
-    en_iyi_bul(sp.srd, sp.nf, &k_en, &top, &top2);
-    yildiz_bitir(tt, x, m, a, &tamponlar[omp_get_thread_num()], &sp, k_en, top, top2, c);
-
-    spektrum_teslim(&sp, dokum_yeri); free(tt); free(x);
+    yildiz_sonuclandir(tt, x, m, a, &tamponlar[omp_get_thread_num()], &sp, c);
+    yildiz_birak(&sp, dokum_yeri, tt, x);
 }
 
 static void isle_z4_task(Is *is)
@@ -1159,9 +1184,7 @@ static void isle_z4_task(Is *is)
          * denetlenir, aşılırsa dizinin dışına yazmak yerine durulur. */
         if (omp_get_num_threads() > ayrilan) olumcul("z4_task: takım boyu tampon dizisini aşıyor");
         const int t = omp_get_thread_num();
-        tamponlar[t].S = bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S");
-        tamponlar[t].C = bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C");
-        tamponlar[t].B = kutu_indeksi_ayir(nokta_ust);
+        tamponlar[t] = tampon_ayir(tb_boy, nokta_ust);
         #pragma omp barrier            /* bütün tamponlar hazır olmadan task başlamaz */
 
         #pragma omp single
@@ -1171,7 +1194,7 @@ static void isle_z4_task(Is *is)
                             nokta_ust);
         }
 
-        free(tamponlar[t].S); free(tamponlar[t].C); free(tamponlar[t].B);
+        tampon_birak(&tamponlar[t]);
     }
     free(tamponlar);
 }
