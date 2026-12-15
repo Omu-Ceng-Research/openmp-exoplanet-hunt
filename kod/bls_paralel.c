@@ -40,6 +40,18 @@ typedef struct {
 #define Z2_ONLY 0
 #endif
 
+/* Z4: 0 = kapalı, 1 = iç içe parallel for, 2 = task + taskloop */
+#ifndef Z4
+#define Z4 0
+#endif
+#if Z4 == 1
+static int z4_ic = 1;
+#endif
+
+#ifndef Z4_BLOK
+#define Z4_BLOK 512 /* bir taskloop görevindeki periyot sayısı */
+#endif
+
 /* ------------------------------------------------------------------ veri yapıları */
 typedef struct {
     int64_t tic;
@@ -264,7 +276,10 @@ static void ozellikler(const double *tt, const float *x, int m, Aday *c)
 
 /* Tek yıldızın tüm işi: detrend + BLS + aday özellikleri. */
 static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
-{
+{	
+     #if Z4 == 1
+	 omp_set_num_threads(z4_ic);
+     #endif 
     double *tt = malloc((size_t)y->n * sizeof(double));
     float *x = malloc((size_t)y->n * sizeof(float));
     int m = detrend(y, a->detrend_gun, tt, x);
@@ -286,7 +301,32 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
 	/* Z2: Ic periyot dongusunun paralellestirilmesi
 	 * Her thread kendi S ve C tamponlarini kullanir.
 	 */
-#pragma omp parallel if(Z2_ONLY)
+#if Z4 == 2 
+/* Periyotlar Z4_BLOK'luk bloklara bölünür, her blok bir task olur. 
+ * Tampon blok başına bir kez ayrılır, aynı anda iki görev aynı tamponu kullanmaz. */
+ int nblok = (nf + Z4_BLOK - 1) / Z4_BLOK;
+    #pragma omp taskloop grainsize(1)
+    for (int b = 0; b < nblok; b++) {
+        Tampon tb_blok = {
+            malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
+            malloc((size_t)(nbmax + kmax + 2) * sizeof(double))
+        };
+        if (!tb_blok.S || !tb_blok.C) {
+            fprintf(stderr, "Blok tamponu ayrilmadi\n");
+            exit(EXIT_FAILURE);
+        }
+        int k1 = (b + 1) * Z4_BLOK < nf ? (b + 1) * Z4_BLOK : nf;
+        for (int k = b * Z4_BLOK; k < k1; k++) {
+            double P = 1.0 / (fmin * exp(k * lnadim));
+            int j, d;
+            double s, r;
+            sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tb_blok, &j, &d, &s, &r));
+        }
+        free(tb_blok.S);
+        free(tb_blok.C);
+    }
+#else
+#pragma omp parallel if(Z2_ONLY || Z4 == 1 )
 {
     Tampon tb_thread = {
 	 malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
@@ -310,6 +350,7 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
    free(tb_thread.S);
    free(tb_thread.C);
 }
+#endif
 
     /* Spektrum düzeltme: SR(P) uzun periyotlara doğru yükselir (daha çok faz denemesi, daha az
      * geçiş). Her SPEKTRUM_ADIM frekansta bir, ±SPEKTRUM_YARIM komşunun medyanı alınır; aradaki
@@ -319,7 +360,7 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     double *med = malloc((size_t)na * sizeof(double));
     double *srd = malloc((size_t)nf * sizeof(double));
 
-    #pragma omp parallel if(Z2_ONLY)
+    #pragma omp parallel if(Z2_ONLY || Z4 == 1)
     {
         double *tp = malloc((2 * SPEKTRUM_YARIM + 1) * sizeof(double));
 
@@ -431,7 +472,25 @@ static void hepsini_isle(void *arg)
     Is *is = arg;
     /* TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
      * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
-	#if LPT
+#if Z4 == 1 
+    int p = omp_get_max_threads();
+    const char *ic_env = getenv("Z4_IC");
+    int p_ic = (ic_env && *ic_env) ? atoi(ic_env) : p / (is->m < p ? is->m : p);
+    if (p_ic < 1) p_ic = 1;
+    if (p_ic > p) p_ic = p;
+    z4_ic = p_ic;
+    omp_set_max_active_levels(2);
+    omp_set_num_threads(p / p_ic);
+#endif
+	#if Z4 == 2
+    /* Tek takım; bir thread yıldız görevlerini üretir, hepsi görevleri paylaşır. */
+    #pragma omp parallel
+    #pragma omp single
+    for (int k = 0; k < is->m; k++) {
+        #pragma omp task
+        yildiz_ara(&is->y[k], is->a, &is->c[k]);
+    }
+#elif LPT
     int *sira = malloc((size_t)is->m * sizeof(int));
     double *maliyet = malloc((size_t)is->m * sizeof(double));
 	    if (!sira || !maliyet) {
@@ -450,6 +509,10 @@ static void hepsini_isle(void *arg)
      for (int k = 0; k < is->m; k++)
         yildiz_ara(&is->y[k], is->a, &is->c[k]);
 #endif 
+
+#if Z4 == 1 
+    omp_set_num_threads(p);
+#endif
 }
 
 /* ------------------------------------------------------------------ çıktı ve karşılaştırma */
