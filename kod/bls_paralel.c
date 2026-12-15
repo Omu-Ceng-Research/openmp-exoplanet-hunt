@@ -35,7 +35,7 @@
  * (bench.h kaydındaki yöntem adı) hem de YONTEM_<ad> makrosunu tanımlar. Böylece kayıttaki
  * ad ile çalışan strateji her zaman eşleşir. Yeni strateji: buraya bir #elif dalı, aşağıya
  * bir isle_* fonksiyonu ve hepsini_isle içine bir case. */
-enum { STR_SERI, STR_DIS, STR_IC, STR_LPT, STR_Z4_TASK, STR_Z4_IC_ICE };
+enum { STR_SERI, STR_DIS, STR_IC, STR_IC_DETREND, STR_LPT, STR_Z4_TASK, STR_Z4_IC_ICE };
 
 #if defined(YONTEM_seri_yol)
 #  define STRATEJI STR_SERI
@@ -50,6 +50,8 @@ enum { STR_SERI, STR_DIS, STR_IC, STR_LPT, STR_Z4_TASK, STR_Z4_IC_ICE };
 #  define DIS_SCHEDULE guided
 #elif defined(YONTEM_ic)
 #  define STRATEJI STR_IC
+#elif defined(YONTEM_ic_detrend)
+#  define STRATEJI STR_IC_DETREND
 #elif defined(YONTEM_lpt)
 #  define STRATEJI STR_LPT
 #elif defined(YONTEM_lpt_tarama)
@@ -314,6 +316,57 @@ static int detrend(const Yildiz *y, double W, double *tt, float *x)
     return k;
 }
 
+/* İ4: Kayan medyanı OpenMP ile paralelleştirir. Her thread kendi blok aralığında monoton
+ * artan (lo, hi) pencere sınırlarını ve kendi yerel medyan tamponunu kullanır; ardından
+ * sonlu değerler seri sırayla sıkıştırılır (bit düzeyinde aynı sonuç). */
+static int detrend_paralel(const Yildiz *y, double W, double *tt, float *x)
+{
+    const int n = y->n;
+    float *ham_x = bellek_ayir((size_t)n, sizeof(float), "detrend ham akıları");
+    float *tampon = bellek_ayir((size_t)n, sizeof(float), "detrend tamponu");
+
+    #pragma omp parallel default(none) shared(y, W, n, ham_x)
+    {
+        float *tp = bellek_ayir((size_t)n, sizeof(float), "detrend thread tamponu");
+        int lo = 0, hi = 0;
+        #pragma omp for schedule(static)
+        for (int i = 0; i < n; i++) {
+            while (y->t[lo] < y->t[i] - 0.5 * W) lo++;
+            while (hi < n && y->t[hi] <= y->t[i] + 0.5 * W) hi++;
+            int w = hi - lo;
+            memcpy(tp, y->f + lo, (size_t)w * sizeof(float));
+            float med = secim(tp, w, w / 2);
+            ham_x[i] = y->f[i] / med - 1.0f;
+        }
+        free(tp);
+    }
+
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+        float v = ham_x[i];
+        if (isfinite(v)) {
+            tt[m] = y->t[i];
+            x[m] = v;
+            tampon[m] = fabsf(v);
+            m++;
+        }
+    }
+    free(ham_x);
+
+    /* Yukarı yönlü aykırı değerler (parlama): 4 × 1,4826 × MAD üstü atılır. */
+    float sig = 1.4826f * secim(tampon, m, m / 2);
+    int k = 0;
+    double toplam = 0.0;
+    for (int i = 0; i < m; i++)
+        if (x[i] < 4.0f * sig) { tt[k] = tt[i]; x[k] = x[i]; toplam += x[i]; k++; }
+    float ort = (float)(toplam / k);
+    for (int i = 0; i < k; i++) x[i] -= ort;
+    free(tampon);
+    return k;
+}
+
+
+
 /* Ardışık noktaları genişliği b gün olan zaman kutularında ortalar (yerinde). */
 static int onbin(double *tt, float *x, int m, double b)
 {
@@ -576,6 +629,15 @@ static int yildiz_hazirla(const Yildiz *y, const Ayar *a, double *tt, float *x, 
     return m;
 }
 
+/* İ4 için paralel detrend kullanan yıldız hazırlama yardımcısı. */
+static int yildiz_hazirla_paralel(const Yildiz *y, const Ayar *a, double *tt, float *x, Aday *c)
+{
+    int m = detrend_paralel(y, a->detrend_gun, tt, x);
+    if (a->onbin_gun > 0) m = onbin(tt, x, m, a->onbin_gun);
+    aday_kimlik(y, m, c);
+    return m;
+}
+
 /* BLS için eğrinin yeterli olup olmadığı. Seri kod yetersiz eğride tanımsız davranır:
  * m = 0'da tt[m - 1] sınır dışıdır; m = 1'de taban 0 olur ve izgara sonsuz/NaN üretir;
  * nf ≤ 0 olduğunda (min(pmax, taban/2) < pmin) boş spektrumda srd[0] okunur; aşırı seçenek
@@ -798,12 +860,12 @@ static void isle_dis(Is *is)
  * ağır ilk periyotlar nedeniyle yavaş kalırken dynamic,1 (5.58 s / 5.36 s), dynamic,8
  * (5.35 s / 5.33 s), dynamic,32 (5.25 s / 5.33 s) ve dynamic,128 (5.37 s / 5.35 s) arasında
  * IC_CHUNK = 32 hem zamanlama yükünü hem kuyruk dengesizliğini en iyi dengeleyen değerdir. */
-static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri)
+static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri, int paralel_detrend)
 {
     if (y->gecersiz) { aday_kimlik(y, 0, c); return; }
     double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
     float *x = bellek_ayir((size_t)y->n, sizeof(float), "detrend akıları");
-    int m = yildiz_hazirla(y, a, tt, x, c);
+    int m = paralel_detrend ? yildiz_hazirla_paralel(y, a, tt, x, c) : yildiz_hazirla(y, a, tt, x, c);
     if (!egri_yeterli(tt, m, a)) { free(tt); free(x); return; }
 
     Spektrum sp;
@@ -879,10 +941,10 @@ static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dok
 }
 
 /* Z2 + Z3 yolu: paketteki yıldızları sırayla gezer, her yıldızın içini yildiz_ara_ic ile çözer. */
-static void isle_ic(Is *is)
+static void isle_ic(Is *is, int paralel_detrend)
 {
     for (int k = 0; k < is->m; k++)
-        yildiz_ara_ic(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k));
+        yildiz_ara_ic(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k), paralel_detrend);
 }
 
 /* İ2: LPT sıralaması (yıldızlar tahmini maliyete göre azalan sırada, dynamic,1).
@@ -1129,12 +1191,13 @@ static void hepsini_isle(void *arg)
 {
     Is *is = arg;
     switch (STRATEJI) {
-    case STR_SERI:      isle_seri(is);      break;
-    case STR_DIS:       isle_dis(is);       break;
-    case STR_IC:        isle_ic(is);        break;
-    case STR_LPT:       isle_lpt(is);       break;
-    case STR_Z4_TASK:   isle_z4_task(is);   break;
-    case STR_Z4_IC_ICE: isle_z4_ic_ice(is); break;
+    case STR_SERI:       isle_seri(is);      break;
+    case STR_DIS:        isle_dis(is);       break;
+    case STR_IC:         isle_ic(is, 0);     break;
+    case STR_IC_DETREND: isle_ic(is, 1);     break;
+    case STR_LPT:        isle_lpt(is);       break;
+    case STR_Z4_TASK:    isle_z4_task(is);   break;
+    case STR_Z4_IC_ICE:  isle_z4_ic_ice(is); break;
     }
 }
 
