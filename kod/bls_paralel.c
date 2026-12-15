@@ -612,7 +612,28 @@ static void spektrum_birak(Spektrum *sp)
 /* Spektrum düzeltme: SR(P) uzun periyotlara doğru yükselir (daha çok faz denemesi, daha az
  * geçiş). Her SPEKTRUM_ADIM frekansta bir, ±SPEKTRUM_YARIM komşunun medyanı alınır; aradaki
  * değerler doğrusal ara değerlenir ve SR'den çıkarılır. argmax ve SDE düzeltilmiş spektrumdan.
- * TODO(OpenMP) [iç paralellik]: q döngüsü bağımsızdır; tampon thread'e özel olmalı. */
+  */
+/* Spektrum düzeltme yardımcıları: seri ve paralel (ic) yolların aynı kayan nokta
+ * işlem sırasını kullanması için (FMA farklarını önlemek üzere) bölünmüştür. */
+static double spektrum_medyan_q(const double *sr, int nf, int q, double *tp)
+{
+    int k = q * SPEKTRUM_ADIM;
+    int lo = k - SPEKTRUM_YARIM < 0 ? 0 : k - SPEKTRUM_YARIM;
+    int hi = k + SPEKTRUM_YARIM >= nf ? nf - 1 : k + SPEKTRUM_YARIM;
+    memcpy(tp, sr + lo, (size_t)(hi - lo + 1) * sizeof(double));
+    return secim_d(tp, hi - lo + 1, (hi - lo + 1) / 2);
+}
+
+static double spektrum_duzelt_k(const double *sr, const double *med, int na, int k)
+{
+    int q = k / SPEKTRUM_ADIM;
+    double w = (double)(k - q * SPEKTRUM_ADIM) / SPEKTRUM_ADIM;
+    return sr[k] - (q + 1 < na ? (1.0 - w) * med[q] + w * med[q + 1] : med[q]);
+}
+
+/* Spektrum düzeltme: SR(P) uzun periyotlara doğru yükselir (daha çok faz denemesi, daha az
+ * geçiş). Her SPEKTRUM_ADIM frekansta bir, ±SPEKTRUM_YARIM komşunun medyanı alınır; aradaki
+ * değerler doğrusal ara değerlenir ve SR'den çıkarılır. argmax ve SDE düzeltilmiş spektrumdan. */
 static void spektrum_duzelt(Spektrum *sp)
 {
     const int nf = sp->nf;
@@ -620,30 +641,15 @@ static void spektrum_duzelt(Spektrum *sp)
     double *srd = sp->srd;
     int na = (nf - 1) / SPEKTRUM_ADIM + 1;
     double *med = bellek_ayir((size_t)na, sizeof(double), "spektrum medyanları");
-    {
-        double *tp = bellek_ayir(2 * SPEKTRUM_YARIM + 1, sizeof(double), "medyan tamponu");
-        for (int q = 0; q < na; q++) {
-            int k = q * SPEKTRUM_ADIM;
-            int lo = k - SPEKTRUM_YARIM < 0 ? 0 : k - SPEKTRUM_YARIM;
-            int hi = k + SPEKTRUM_YARIM >= nf ? nf - 1 : k + SPEKTRUM_YARIM;
-            memcpy(tp, sr + lo, (size_t)(hi - lo + 1) * sizeof(double));
-            med[q] = secim_d(tp, hi - lo + 1, (hi - lo + 1) / 2);
-        }
-        free(tp);
-    }
-    for (int k = 0; k < nf; k++) {
-        int q = k / SPEKTRUM_ADIM;
-        double w = (double)(k - q * SPEKTRUM_ADIM) / SPEKTRUM_ADIM;
-        srd[k] = sr[k] - (q + 1 < na ? (1.0 - w) * med[q] + w * med[q + 1] : med[q]);
-    }
+    double *tp = bellek_ayir(2 * SPEKTRUM_YARIM + 1, sizeof(double), "medyan tamponu");
+    for (int q = 0; q < na; q++)
+        med[q] = spektrum_medyan_q(sr, nf, q, tp);
+    free(tp);
+    for (int k = 0; k < nf; k++)
+        srd[k] = spektrum_duzelt_k(sr, med, na, k);
     free(med);
 }
 
-
-
-/* En iyi periyot = argmax SR' (eşitlikte küçük k kazanır) ve SDE için toplamlar.
- * TODO(OpenMP) [reduction]: toplamlar reduction(+:...), argmax için kullanıcı tanımlı
- * reduction (declare reduction) ya da thread-yerel en iyi + birleştirme. */
 
  /* Z3: argmax indirgemesi için (değer, indeks) çifti ve eşitlikte küçük k kuralı. */
 typedef struct {
@@ -657,6 +663,7 @@ typedef struct {
               ? omp_in : omp_out) \
     initializer(omp_priv = { -INFINITY, 0 })
 
+/* En iyi periyot = argmax SR' (eşitlikte küçük k kazanır) ve SDE için toplamlar.*/  
 static void en_iyi_bul(const double *srd, int nf, int *k_en_cikis, double *top_cikis,
                        double *top2_cikis)
 {
@@ -775,17 +782,22 @@ static void isle_dis(Is *is)
         yildiz_ara_seri(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k));
 }
 
-/* Z2 + Z3: iç döngü (yıldızlar sırayla, her yıldızın periyot döngüsü paralel).
- * TODO(OpenMP) [iç paralellik]: yildiz_ara_ic yazılıp burada çağrılacak. */
+/* Z2 + Z3: iç döngü (yıldızlar sırayla, her yıldızın periyot döngüsü paralel).*/
 
 #ifndef IC_CHUNK
 #  define IC_CHUNK 32
 #endif
+#if IC_CHUNK < 1
+#  error "IC_CHUNK en az 1 olmalidir"
+#endif
 
 /* Z2 + Z3: tek yıldızın periyot döngüsünü ve argmax/SDE indirgemesini paralelleştirir.
- * Tamponlar (S, C) paralel bölge içinde thread başına bir kez ayrılır.
- * Kutu sayısı nb periyotla büyüdüğünden iterasyon yükü azalan sıradadır; dynamic,IC_CHUNK
- * yük dengesi ile zamanlama maliyeti arasında denge kurar. */
+ * Tamponlar (S, C, B) paralel bölge içinde thread başına bir kez ayrılır.
+ * Kutu sayısı nb periyotla büyüdüğünden iterasyon yükü k ile azalan sıradadır:
+ * yerel ölçümlerde (p=8, G1 / G3-uzun) static (9.89 s / 5.47 s) ve guided (9.64 s / 5.47 s)
+ * ağır ilk periyotlar nedeniyle yavaş kalırken dynamic,1 (5.58 s / 5.36 s), dynamic,8
+ * (5.35 s / 5.33 s), dynamic,32 (5.25 s / 5.33 s) ve dynamic,128 (5.37 s / 5.35 s) arasında
+ * IC_CHUNK = 32 hem zamanlama yükünü hem kuyruk dengesizliğini en iyi dengeleyen değerdir. */
 static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri)
 {
     if (y->gecersiz) { aday_kimlik(y, 0, c); return; }
@@ -805,12 +817,16 @@ static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dok
     ArgMax en_iyi = { -INFINITY, 0 };
     double top = 0.0, top2 = 0.0;
 
+    /* Paylaşılan veriler: sp (sr/srd ayrı k indislerine yazılır), tt, x, a, med (q ve k fazları
+     * bariyerle ayrılır), c (masked bölgede tek thread yazar). İterasyon yükü k ile azaldığı
+     * için periyot döngüsünde dynamic,IC_CHUNK kullanılır. */
     #pragma omp parallel default(none) \
         shared(sp, tt, x, m, a, tb_boy, nf, na, med, en_iyi, top, top2, c)
     {
         Tampon tb = {
             bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S"),
-            bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C")
+            bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C"),
+            kutu_indeksi_ayir((size_t)m)
         };
 
         /* Z2: periyot döngüsü (her SR(P_k) seri yolla aynı işlem sırasıyla hesaplanır) */
@@ -824,23 +840,15 @@ static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dok
         /* Spektrum düzeltme: her thread kendi medyan tamponunu kullanır */
         double *tp = bellek_ayir(2 * SPEKTRUM_YARIM + 1, sizeof(double), "medyan tamponu");
         #pragma omp for schedule(static)
-        for (int q = 0; q < na; q++) {
-            int k = q * SPEKTRUM_ADIM;
-            int lo = k - SPEKTRUM_YARIM < 0 ? 0 : k - SPEKTRUM_YARIM;
-            int hi = k + SPEKTRUM_YARIM >= nf ? nf - 1 : k + SPEKTRUM_YARIM;
-            memcpy(tp, sp.sr + lo, (size_t)(hi - lo + 1) * sizeof(double));
-            med[q] = secim_d(tp, hi - lo + 1, (hi - lo + 1) / 2);
-        }
+        for (int q = 0; q < na; q++)
+            med[q] = spektrum_medyan_q(sp.sr, nf, q, tp);
         free(tp);
 
         #pragma omp for schedule(static)
-        for (int k = 0; k < nf; k++) {
-            int q = k / SPEKTRUM_ADIM;
-            double w = (double)(k - q * SPEKTRUM_ADIM) / SPEKTRUM_ADIM;
-            sp.srd[k] = sp.sr[k] - (q + 1 < na ? (1.0 - w) * med[q] + w * med[q + 1] : med[q]);
-        }
+        for (int k = 0; k < nf; k++)
+            sp.srd[k] = spektrum_duzelt_k(sp.sr, med, na, k);
 
-        /* Z3: SDE toplamları (+) ve argmax (declare reduction) */
+        /* Z3: SDE toplamları (+) ve argmax (declare reduction, srd sonlu varsayılır) */
         #pragma omp for schedule(static) reduction(+:top, top2) reduction(argmax_kucuk:en_iyi)
         for (int k = 0; k < nf; k++) {
             double v = sp.srd[k];
@@ -853,14 +861,15 @@ static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dok
             }
         }
 
-        /* En iyi periyotta son BLS çağrısı tek thread'de (thread 0) yapılır */
-        #pragma omp master
+        /* En iyi periyotta son BLS çağrısı ana thread'de (thread 0) yapılır */
+        #pragma omp masked
         {
             yildiz_bitir(tt, x, m, a, &tb, &sp, en_iyi.indeks, top, top2, c);
         }
 
         free(tb.S);
         free(tb.C);
+        free(tb.B);
     }
 
     free(med);
@@ -869,6 +878,7 @@ static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dok
     free(x);
 }
 
+/* Z2 + Z3 yolu: paketteki yıldızları sırayla gezer, her yıldızın içini yildiz_ara_ic ile çözer. */
 static void isle_ic(Is *is)
 {
     for (int k = 0; k < is->m; k++)
