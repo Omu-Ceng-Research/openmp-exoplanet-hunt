@@ -29,6 +29,26 @@
 #define YONTEM_ADI "seri"
 #endif
 
+/* Strateji seçimi (Makefile -DSTRATEJI=... ile verir):
+ * 1 = dış döngü, schedule SCHED_TUR/SCHED_CHUNK
+ * 2 = dış döngü, LPT sırası + dynamic,1
+ * 3 = yalnız iç (periyot) paralellik       (B'nin işi)
+ * 4 = iç içe parallel for                   (Z4)
+ * 5 = task + taskloop, son strateji         (Z4; şimdilik 2 gibi çalışır) */
+#ifndef STRATEJI
+#define STRATEJI 2
+#endif
+#ifndef SCHED_TUR
+#define SCHED_TUR omp_sched_dynamic
+#endif
+#ifndef SCHED_CHUNK
+#define SCHED_CHUNK 1
+#endif
+#ifndef DIS_THREAD
+#define DIS_THREAD 2
+#endif
+/* B'nin iç "parallel for" bölgeleri yalnız 3 ve 4'te açılır */
+#define IC_AKTIF (STRATEJI == 3 || STRATEJI == 4)
 /* ------------------------------------------------------------------ veri yapıları */
 typedef struct {
     int64_t tic;
@@ -333,13 +353,60 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
 /* ------------------------------------------------------------------ tüm paket */
 typedef struct { const Yildiz *y; int m; const Ayar *a; Aday *c; } Is;
 
+/* İ2: LPT (en uzun işlem önce) sıralaması. Maliyet modeli ≈ n × T:
+ * nokta sayısı × gözlem tabanı (periyot sayısı tabanla orantılıdır). */
+static const Yildiz *lpt_y;
+static int lpt_cmp(const void *a, const void *b)
+{
+    int ia = *(const int *)a, ib = *(const int *)b;
+    const Yildiz *x = &lpt_y[ia], *z = &lpt_y[ib];
+    double cx = (double)x->n * (x->t[x->n - 1] - x->t[0]);
+    double cz = (double)z->n * (z->t[z->n - 1] - z->t[0]);
+    if (cx != cz) return cx < cz ? 1 : -1;      /* azalan maliyet */
+    return ia - ib;                              /* eşitlikte sabit sıra */
+}
+static inline int *lpt_sirala(const Yildiz *y, int m)
+{
+    int *s = malloc((size_t)m * sizeof(int));
+    for (int k = 0; k < m; k++) s[k] = k;
+    lpt_y = y;
+    qsort(s, m, sizeof(int), lpt_cmp);
+    return s;
+}
+
 static void hepsini_isle(void *arg)
 {
     Is *is = arg;
-    /* TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
-     * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
+#if STRATEJI == 1
+    /* Z1: dış döngü; schedule türü derleme bayrağıyla seçilir (static / dynamic,1 / guided) */
+    omp_set_schedule(SCHED_TUR, SCHED_CHUNK);
+    #pragma omp parallel for schedule(runtime)
     for (int k = 0; k < is->m; k++)
         yildiz_ara(&is->y[k], is->a, &is->c[k]);
+
+#elif STRATEJI == 2 || STRATEJI == 5
+    /* İ2: pahalı yıldızlar önce dağıtılır. Her yıldız kendi c[k] satırına yazdığı için
+     * çıktı sırası değişmez. (5 = Z4 yazılana kadar geçici olarak bu yol.) */
+    int *sira = lpt_sirala(is->y, is->m);
+    #pragma omp parallel for schedule(dynamic, 1)
+    for (int q = 0; q < is->m; q++) {
+        int k = sira[q];
+        yildiz_ara(&is->y[k], is->a, &is->c[k]);
+    }
+    free(sira);
+
+#elif STRATEJI == 3
+    /* Yalnız iç paralellik: yıldızlar sırayla, paralellik yildiz_ara içinde (B) */
+    for (int k = 0; k < is->m; k++)
+        yildiz_ara(&is->y[k], is->a, &is->c[k]);
+
+#elif STRATEJI == 4
+    /* İç içe: dışta DIS_THREAD thread, her biri içte kendi takımını açar (B'nin kodu) */
+    omp_set_max_active_levels(2);
+    #pragma omp parallel for schedule(dynamic, 1) num_threads(DIS_THREAD)
+    for (int k = 0; k < is->m; k++)
+        yildiz_ara(&is->y[k], is->a, &is->c[k]);
+#endif
 }
 
 /* ------------------------------------------------------------------ çıktı ve karşılaştırma */
