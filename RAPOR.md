@@ -15,6 +15,31 @@
 
 ## 2. Paralelleştirme stratejisi
 
+### Z2 – İç periyot paralelliği
+
+`yildiz_ara()` fonksiyonundaki periyot döngüsü `omp parallel` ve `omp for schedule(runtime)` kullanılarak paralelleştirilmiştir. Thread'lerin aynı S ve C tamponlarını kullanmasından kaynaklanabilecek veri yarışını önlemek için her thread'e ayrı tampon oluşturulmuştur. İşlemler tamamlandıktan sonra bu tamponlar serbest bırakılmıştır.
+
+Her periyodun hesaplama süresi aynı olmadığından dinamik zamanlama tercih edilmiştir. G3 veri setinde farklı chunk boyutları denenmiş ve en düşük süre chunk=32 ile elde edilmiştir. Z2'nin diğer paralelleştirme yöntemlerinden bağımsız olarak test edilmesi için `Z2_ONLY` seçeneği kullanılmıştır.
+
+### Spektrum düzeltme
+
+Spektrum düzeltme döngüsü `omp for schedule(static)` kullanılarak paralelleştirilmiştir. Medyan hesabında kullanılan geçici tampon her thread için ayrı oluşturulmuştur. Böylece veri yarışı önlenmiştir.
+
+### İ1 – SIMD vektörleştirme
+
+`bls_periyot()` fonksiyonunda faz ve kutu indeksi hesaplamaları ile S ve C tamponlarına toplama işlemleri birbirinden ayrılmıştır. Faz ve kutu indeksleri 1024 elemanlık bloklar hâlinde `omp simd` kullanılarak hesaplanmıştır. Tamponlara toplama işlemi ise seri olarak bırakılmıştır.
+
+Maksimum BLS gücünü bulmak için `omp simd reduction(max:yerel_max)` kullanılmıştır. Maksimum değerin hangi indekste bulunduğunu belirlemek için ikinci bir tarama yapılmıştır.
+
+Yapılan değişikliklerin performansa etkisini görmek için üç farklı seçenek oluşturulmuştur:
+
+- `SIMD=0`: SIMD optimizasyonları kapalıdır.
+- `SIMD=1`: Sadece faz ve kutu indeksi hesaplamaları vektörleştirilmiştir.
+- `SIMD=2`: Faz ve kutu indeksi hesaplamaları ile maksimum güç hesabı vektörleştirilmiştir.
+
+Bu üç seçenek farklı veri setlerinde test edilmiş, çalışma süreleri ve doğruluk sonuçları karşılaştırılmıştır.
+
+
 [Z1–Z4 adımlarının nasıl gerçeklendiği anlatılmalıdır. Z4 kararı ölçümle gerekçelendirilmelidir: hangi strateji neden seçilmiştir, diğerleri hangi girdide neden geride kalmıştır. Yapılan ileri adımlar (İ1–İ5) belirtilmelidir.]
 
 ## 3. Ölçüm ortamı
