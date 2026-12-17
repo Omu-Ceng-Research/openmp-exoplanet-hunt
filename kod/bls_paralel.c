@@ -36,7 +36,7 @@
  * (bench.h kaydındaki yöntem adı) hem de YONTEM_<ad> makrosunu tanımlar. Böylece kayıttaki
  * ad ile çalışan strateji her zaman eşleşir. Yeni strateji: buraya bir #elif dalı, aşağıya
  * bir isle_* fonksiyonu ve hepsini_isle içine bir case. */
-enum { STR_SERI, STR_DIS, STR_IC, STR_IC_DETREND, STR_LPT, STR_Z4_TASK, STR_Z4_IC_ICE };
+enum { STR_SERI, STR_DIS, STR_IC, STR_IC_DETREND, STR_LPT, STR_Z4_TASK };
 
 #if defined(YONTEM_seri_yol)
 #  define STRATEJI STR_SERI
@@ -60,8 +60,6 @@ enum { STR_SERI, STR_DIS, STR_IC, STR_IC_DETREND, STR_LPT, STR_Z4_TASK, STR_Z4_I
 #  define LPT_ANAHTAR_TARAMA
 #elif defined(YONTEM_z4_task)
 #  define STRATEJI STR_Z4_TASK
-#elif defined(YONTEM_z4_ic_ice)
-#  define STRATEJI STR_Z4_IC_ICE
 #else
 #  error "YONTEM tanımsız ya da bilinmiyor; derleme: make bls_paralel YONTEM=<ad>"
 #endif
@@ -293,6 +291,7 @@ static double secim_d(double *a, int n, int k)   /* secim()'in double sürümü 
  * Dönüş: kalan nokta sayısı. */
 static int parlama_at_ortala(double *tt, float *x, int m, float *tampon)
 {
+    if (m == 0) return 0;   /* sonlu nokta yok: medyan ve ortalama tanımsız, yıldız elenir */
     for (int i = 0; i < m; i++) tampon[i] = fabsf(x[i]);
     float sig = 1.4826f * secim(tampon, m, m / 2);
     int k = 0;
@@ -732,7 +731,10 @@ static void spektrum_duzelt(Spektrum *sp)
     free(med);
 }
 
-/* Z3: argmax indirgemesi için (değer, indeks) çifti ve eşitlikte küçük k kuralı. */
+/* Z3: argmax indirgemesi için (değer, indeks) çifti ve eşitlikte küçük k kuralı.
+ * Thread kopyasının başlangıcı (-∞, INT_MAX) birleştirmenin etkisiz elemanıdır: hiçbir gerçek
+ * (değer, k) çiftini geçemez. Paylaşılan başlangıç değeri (yildiz_ara_ic, (-∞, 0)) seri
+ * sürümdeki k_en = 0 ile aynıdır. */
 typedef struct {
     double deger;
     int indeks;
@@ -742,7 +744,7 @@ typedef struct {
     omp_out = (omp_in.deger > omp_out.deger || \
               (omp_in.deger == omp_out.deger && omp_in.indeks < omp_out.indeks)) \
               ? omp_in : omp_out) \
-    initializer(omp_priv = { -INFINITY, 0 })
+    initializer(omp_priv = { -INFINITY, INT_MAX })
 
 /* En iyi periyot = argmax SR' (eşitlikte küçük k kazanır) ve SDE için toplamlar. */
 static void en_iyi_bul(const double *srd, int nf, int *k_en_cikis, double *top_cikis,
@@ -863,9 +865,8 @@ static Spektrum *dokum_yeri(const Is *is, int k)
     return is->dokum ? &is->dokum[k] : NULL;
 }
 
-/* Stratejiler: her biri paketin tamamını işler. İçi henüz yazılmamış olanlar seri yolu
- * çağırır; ilgili adımlarda doldurulur. Her strateji ayrı fonksiyondadır ki ekip üyeleri
- * aynı satırlarda çakışmadan çalışabilsin. */
+/* Stratejiler: her biri paketin tamamını işler. Her strateji ayrı fonksiyondadır ki ekip
+ * üyeleri aynı satırlarda çakışmadan çalışabilsin. */
 
 /* Seri yol: bls_seri.c ile aynı hesap; doğruluk ve spektrum dökümü için referans. */
 static void isle_seri(Is *is)
@@ -1199,13 +1200,6 @@ static void isle_z4_task(Is *is)
     free(tamponlar);
 }
 
-/* Z4 aday A: iç içe parallel for (dış yıldızlar, iç periyotlar).
- * TODO(OpenMP) [Z4]. */
-static void isle_z4_ic_ice(Is *is)
-{
-    isle_seri(is);
-}
-
 /* bench_olc'nin ölçtüğü fonksiyon. STRATEJI derleme anında sabittir; derleyici seçilmeyen
  * dalları atar, ama bütün strateji fonksiyonları her derlemede derlenip denetlenir. */
 static void hepsini_isle(void *arg)
@@ -1218,7 +1212,6 @@ static void hepsini_isle(void *arg)
     case STR_IC_DETREND: isle_ic(is, DETREND_PARALEL); break;
     case STR_LPT:        isle_lpt(is);       break;
     case STR_Z4_TASK:    isle_z4_task(is);   break;
-    case STR_Z4_IC_ICE:  isle_z4_ic_ice(is); break;
     }
 }
 
