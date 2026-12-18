@@ -324,6 +324,19 @@ static int detrend(const Yildiz *y, double W, double *tt, float *x)
     return k;
 }
 
+/* Paralel detrendlerin seri sonu: sonlu ham değerler seri sırayla sıkıştırılır, sonra
+ * parlama_at_ortala (detrend'deki seri döngüyle aynı sıra ve sonuç). tampon en az n elemanlı. */
+static int detrend_sikistir(const Yildiz *y, const float *ham_x, double *tt, float *x,
+                            float *tampon)
+{
+    int m = 0;
+    for (int i = 0; i < y->n; i++) {
+        float v = ham_x[i];
+        if (isfinite(v)) { tt[m] = y->t[i]; x[m] = v; m++; }
+    }
+    return parlama_at_ortala(tt, x, m, tampon);
+}
+
 /* İ4: kayan medyanı OpenMP ile paralelleştirir. Her noktanın medyanı bağımsızdır; sıkıştırma
  * (m++), parlama atma ve ortalama toplamı seri sırayla kalır, bu yüzden sonuç detrend ile
  * bit düzeyinde aynıdır. */
@@ -362,14 +375,84 @@ static int detrend_paralel(const Yildiz *y, double W, double *tt, float *x)
         free(tp);
     }
 
-    int m = 0;
-    for (int i = 0; i < n; i++) {
-        float v = ham_x[i];
-        if (isfinite(v)) { tt[m] = y->t[i]; x[m] = v; m++; }
-    }
+    int k = detrend_sikistir(y, ham_x, tt, x, tampon);
     free(ham_x);
+    free(tampon);
+    return k;
+}
 
-    int k = parlama_at_ortala(tt, x, m, tampon);
+/* Pencere sınırları ikili aramayla (detrend_task). t[0..n) artan sıradadır (zaman_denetle).
+ * ilk_buyuk_esit: t[j] >= esik olan ilk j; detrend'de 0'dan başlayan
+ * "while (t[lo] < esik) lo++" ile aynı indeksi verir (esik <= t[i] olduğundan j <= i).
+ * ilk_buyuk: t[j] > esik olan ilk j, yoksa n; "while (hi < n && t[hi] <= esik) hi++" ile aynı.
+ * Karşılaştırmalar seri döngüdekilerle aynı olduğundan aynı indeksler bulunur. */
+static int ilk_buyuk_esit(const double *t, int n, double esik)
+{
+    int a = 0, b = n;
+    while (a < b) {
+        int o = a + (b - a) / 2;
+        if (t[o] < esik) a = o + 1; else b = o;
+    }
+    return a;
+}
+
+static int ilk_buyuk(const double *t, int n, double esik)
+{
+    int a = 0, b = n;
+    while (a < b) {
+        int o = a + (b - a) / 2;
+        if (t[o] <= esik) a = o + 1; else b = o;
+    }
+    return a;
+}
+
+/* detrend_task'ın blok sayısı = DETREND_BLOK_KATSAYI × takım boyu (en çok n). Z4_GOREV_KATSAYI
+ * ile aynı gerekçe: her thread'e birkaç blok düşer ve libgomp'un task eşiğinin (64 × takım boyu)
+ * altında kalınır. */
+#ifndef DETREND_BLOK_KATSAYI
+#  define DETREND_BLOK_KATSAYI 8
+#endif
+#if DETREND_BLOK_KATSAYI < 1
+#  error "DETREND_BLOK_KATSAYI en az 1 olmalı"
+#endif
+
+/* İ4, z4_task için: kayan medyan yıldız task'ının içinde taskloop ile paralel. Yıldız task'ı
+ * içinde iç içe parallel bölge açmak yerine (pasif kalır, seri çalışır) noktalar bitişik bloklara
+ * bölünür; her blok kendi ilk noktasının pencere sınırlarını ikili aramayla bulur ve blok içini
+ * seri döngüyle, artan i sırasıyla koşar. Böylece detrend_paralel'deki "her thread artan sırada
+ * koşar" varsayımına gerek kalmaz. Sıkıştırma, parlama atma ve ortalama seri kalır; sonuç detrend
+ * ile bit düzeyinde aynıdır. Paylaşılan: y, W salt okunur; ham_x[i]'ye yalnız i'nin bloğu yazar;
+ * tp blok başına ayrılır (pencere boyu en çok n). Taskloop'un örtük taskgroup'u bütün blokları
+ * bekler. Sayaç unsigned: yildiz_ara_task'taki taskloop ile aynı neden (Clang -Wsign-compare). */
+static int detrend_task(const Yildiz *y, double W, double *tt, float *x)
+{
+    const int n = y->n;
+    float *ham_x = bellek_ayir((size_t)n, sizeof(float), "detrend ham akıları");
+    int bs = DETREND_BLOK_KATSAYI * omp_get_num_threads();
+    if (bs > n) bs = n;                                  /* n >= 1 (paket_oku) */
+    const unsigned blok = (unsigned)bs;
+
+    #pragma omp taskloop default(none) num_tasks(blok) shared(y, W, n, ham_x, blok)
+    for (unsigned b = 0; b < blok; b++) {
+        const int i0 = (int)((long long)n * b / blok);
+        const int i1 = (int)((long long)n * (b + 1) / blok);
+        float *tp = bellek_ayir((size_t)n, sizeof(float), "detrend blok tamponu");
+        int lo = ilk_buyuk_esit(y->t, n, y->t[i0] - 0.5 * W);
+        int hi = ilk_buyuk(y->t, n, y->t[i0] + 0.5 * W);
+        for (int i = i0; i < i1; i++) {
+            while (y->t[lo] < y->t[i] - 0.5 * W) lo++;
+            while (hi < n && y->t[hi] <= y->t[i] + 0.5 * W) hi++;
+            int w = hi - lo;
+            memcpy(tp, y->f + lo, (size_t)w * sizeof(float));
+            float med = secim(tp, w, w / 2);
+            ham_x[i] = y->f[i] / med - 1.0f;
+        }
+        free(tp);
+    }
+
+    float *tampon = bellek_ayir((size_t)n, sizeof(float), "detrend tamponu");
+    int k = detrend_sikistir(y, ham_x, tt, x, tampon);
+    free(ham_x);
     free(tampon);
     return k;
 }
@@ -640,16 +723,21 @@ static void aday_kimlik(const Yildiz *y, int m, Aday *c)
     c->tic = y->tic; c->sektor = y->sektor; c->n = y->n; c->n_kullanilan = m;
 }
 
-/* Detrend yolu: seri (detrend) ya da İ4 paralel (detrend_paralel); sonuç ikisinde aynıdır. */
-typedef enum { DETREND_SERI, DETREND_PARALEL } DetrendYolu;
+/* Detrend yolu: seri (detrend), İ4 paralel bölge (detrend_paralel, iç yol) ya da İ4 taskloop
+ * (detrend_task, yalnız z4_task'ın yıldız task'ı içinden); sonuç üçünde aynıdır. */
+typedef enum { DETREND_SERI, DETREND_PARALEL, DETREND_TASK } DetrendYolu;
 
 /* Detrend ve isteğe bağlı önceden binleme; adayın kimlik alanlarını doldurur.
  * tt ve x en az y->n elemanlıdır. Dönüş: kullanılan nokta sayısı. */
 static int yildiz_hazirla(const Yildiz *y, const Ayar *a, DetrendYolu yol, double *tt, float *x,
                           Aday *c)
 {
-    int m = yol == DETREND_PARALEL ? detrend_paralel(y, a->detrend_gun, tt, x)
-                                   : detrend(y, a->detrend_gun, tt, x);
+    int m;
+    switch (yol) {
+    case DETREND_PARALEL: m = detrend_paralel(y, a->detrend_gun, tt, x); break;
+    case DETREND_TASK:    m = detrend_task(y, a->detrend_gun, tt, x);    break;
+    default:              m = detrend(y, a->detrend_gun, tt, x);         break;
+    }
     if (a->onbin_gun > 0) m = onbin(tt, x, m, a->onbin_gun);
     aday_kimlik(y, m, c);
     return m;
@@ -1122,12 +1210,13 @@ static size_t nokta_ust_siniri(const Is *is)
  * yildiz_sonuclandir (tamponu yalnız içindeki yildiz_bitir kullanır). Task'lar tied olduğundan
  * (untied kullanılmaz) böyle bir parça başka bir task tarafından kesilemez; aynı thread'de
  * tamponun iki kullanıcısı üst üste binemez. Bu fonksiyonlara scheduling point (task, taskwait,
- * taskyield, barrier, ...) eklenirse kural bozulur. */
+ * taskyield, barrier, ...) eklenirse kural bozulur. detrend_task'taki taskloop (yildiz_basla
+ * içinde) bir scheduling point'tir; tampon ondan önce kullanılmaz, bu yüzden kural korunur. */
 static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri,
                             Tampon *tamponlar, size_t tb_boy, size_t nokta_ust)
 {
     double *tt; float *x; Spektrum sp;
-    const int m = yildiz_basla(y, a, DETREND_SERI, &tt, &x, &sp, c);
+    const int m = yildiz_basla(y, a, DETREND_TASK, &tt, &x, &sp, c);
     if (m == 0) return;
 
     /* Paylaşılan tampon bu yıldıza yetmiyorsa sınır dışına yazmak yerine dur (CERT ARR30-C). */
