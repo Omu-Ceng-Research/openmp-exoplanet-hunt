@@ -410,8 +410,8 @@ static int ilk_buyuk(const double *t, int n, double esik)
  * blok düşer. Bu taskloop tek başına libgomp'un task eşiğinin (64 × takım boyu, bkz.
  * Z4_GOREV_KATSAYI) altında kalır; takımda bekleyen öteki task'larla eşik aşılırsa bloklar
  * üreten thread'de sırayla koşar, sonuç değişmez (her blok sınırlarını kendisi bulur).
- * Yerel ölçümde (G1, G3; p = 6, 12; GCC ve Clang) 4, 8 ve 16 arasındaki fark %3'ün altında,
- * ölçüm gürültüsü içindeydi; 8 periyot katsayısıyla aynı olduğu için seçildi. */
+ * Değer periyot katsayısıyla (Z4_GOREV_KATSAYI) aynı tutuldu; -DDETREND_BLOK_KATSAYI=... yalnız
+ * deney içindir. */
 #ifndef DETREND_BLOK_KATSAYI
 #  define DETREND_BLOK_KATSAYI 8
 #endif
@@ -886,7 +886,8 @@ static void spektrum_teslim(Spektrum *sp, Spektrum *dokum_yeri)
 
 /* Yıldızın ortak ön parçası (bütün yıldız fonksiyonları): geçersiz yıldızı eler, detrend ve
  * önceden binleme, yeterlilik denetimi, periyot ızgarası ve spektrum dizileri.
- * Dönüş: kullanılan nokta sayısı m. 0 ise yıldız BLS'e girmez: c sıfırlı satırdır ve bellek
+ * Dönüş: kullanılan nokta sayısı m. 0 ise yıldız BLS'e girmez: c'de yalnız kimlik alanları
+ * doludur (aday_kimlik; yetersiz eğride n_kullanilan sıfırdan büyük kalabilir) ve bellek
  * bırakılmıştır (egri_yeterli m >= 2 ister, bu yüzden 0 geçerli bir m değildir). m > 0 ise
  * *tt_cikis, *x_cikis ve sp yildiz_birak ile bırakılır. */
 static int yildiz_basla(const Yildiz *y, const Ayar *a, DetrendYolu yol, double **tt_cikis,
@@ -1003,7 +1004,7 @@ static void isle_dis(Is *is)
  * Tamponlar (S, C, B) paralel bölge içinde thread başına bir kez ayrılır.
  * Kutu sayısı nb periyotla büyüdüğünden iterasyon yükü k ile azalır: static ve guided ağır
  * ilk periyotları birkaç thread'e yığar. Küçük chunk'lı dynamic bu dengesizliği giderir;
- * yerel ölçümde chunk 1–128 arası farklar ölçüm gürültüsü içindeydi, 32 seçildi. */
+ * 32, dağıtım yükü ile kuyruk dengesizliği arasında orta bir değer olarak seçildi. */
 static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri,
                           DetrendYolu detrend_yolu)
 {
@@ -1160,7 +1161,7 @@ static void isle_lpt(Is *is)
  * onları üreten thread'de sırayla çalıştırır. grainsize(64) G3'te (nf = 51172) 799 task üretir
  * ve p <= 12'de periyot döngüsü fiilen seri kalır; libomp'ta bu sınır yoktur. Task sayısını
  * takım boyuna bağlamak eşiğin altında kalmayı ve her thread'e birkaç blok düşmesini sağlar.
- * Yerel ölçümde 4, 8, 16 arasından 8 seçildi (16, GCC ile karışık girdide yavaştı);
+ * Varsayılan 8: 6–12 thread'lik takımda yıldız başına 48–96 task, eşiğin altında kalır;
  * -DZ4_GOREV_KATSAYI=... yalnız deney içindir. */
 #ifndef Z4_GOREV_KATSAYI
 #  define Z4_GOREV_KATSAYI 8
