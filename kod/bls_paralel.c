@@ -406,9 +406,12 @@ static int ilk_buyuk(const double *t, int n, double esik)
     return a;
 }
 
-/* detrend_task'ın blok sayısı = DETREND_BLOK_KATSAYI × takım boyu (en çok n). Z4_GOREV_KATSAYI
- * ile aynı gerekçe: her thread'e birkaç blok düşer ve libgomp'un task eşiğinin (64 × takım boyu)
- * altında kalınır. */
+/* detrend_task'ın blok sayısı = DETREND_BLOK_KATSAYI × takım boyu (en çok n): her thread'e birkaç
+ * blok düşer. Bu taskloop tek başına libgomp'un task eşiğinin (64 × takım boyu, bkz.
+ * Z4_GOREV_KATSAYI) altında kalır; takımda bekleyen öteki task'larla eşik aşılırsa bloklar
+ * üreten thread'de sırayla koşar, sonuç değişmez (her blok sınırlarını kendisi bulur).
+ * Yerel ölçümde (G1, G3; p = 6, 12; GCC ve Clang) 4, 8 ve 16 arasındaki fark %3'ün altında,
+ * ölçüm gürültüsü içindeydi; 8 periyot katsayısıyla aynı olduğu için seçildi. */
 #ifndef DETREND_BLOK_KATSAYI
 #  define DETREND_BLOK_KATSAYI 8
 #endif
@@ -417,7 +420,8 @@ static int ilk_buyuk(const double *t, int n, double esik)
 #endif
 
 /* İ4, z4_task için: kayan medyan yıldız task'ının içinde taskloop ile paralel. Yıldız task'ı
- * içinde iç içe parallel bölge açmak yerine (pasif kalır, seri çalışır) noktalar bitişik bloklara
+ * içinde iç içe parallel bölge açmak yerine (varsayılan max-active-levels ile pasif kalır ve
+ * seri çalışır) noktalar bitişik bloklara
  * bölünür; her blok kendi ilk noktasının pencere sınırlarını ikili aramayla bulur ve blok içini
  * seri döngüyle, artan i sırasıyla koşar. Böylece detrend_paralel'deki "her thread artan sırada
  * koşar" varsayımına gerek kalmaz. Sıkıştırma, parlama atma ve ortalama seri kalır; sonuç detrend
@@ -736,7 +740,8 @@ static int yildiz_hazirla(const Yildiz *y, const Ayar *a, DetrendYolu yol, doubl
     switch (yol) {
     case DETREND_PARALEL: m = detrend_paralel(y, a->detrend_gun, tt, x); break;
     case DETREND_TASK:    m = detrend_task(y, a->detrend_gun, tt, x);    break;
-    default:              m = detrend(y, a->detrend_gun, tt, x);         break;
+    case DETREND_SERI:    m = detrend(y, a->detrend_gun, tt, x);         break;
+    default:              olumcul("yildiz_hazirla: bilinmeyen detrend yolu");
     }
     if (a->onbin_gun > 0) m = onbin(tt, x, m, a->onbin_gun);
     aday_kimlik(y, m, c);
