@@ -341,9 +341,11 @@ static int detrend_paralel(const Yildiz *y, double W, double *tt, float *x)
      *   2. Her thread kendi iterasyonlarını artan i sırasıyla koşar. lo ve hi yalnız ileri
      *      gider; 0'dan başlayıp thread'in ilk i'sine kadar ilerlemeleri seri sürümdeki
      *      pencereyi verir.
-     * schedule(static): pencere boyu kadansla belirlenir ve noktalar arasında yaklaşık eşittir;
-     * her thread'e tek bitişik blok düşer, lo ve hi'yi baştan bulma işi thread başına bir kez
-     * yapılır. */
+     * schedule(static) doğruluk için de gereklidir ve değiştirilmemelidir: lo ve hi geri
+     * gidemez; bir thread'e daha küçük bir i sonradan düşerse pencere yanlış olur ve sonuç
+     * sessizce bozulur. Başarım açısından da yeterlidir: pencere boyu kadansla belirlenir ve
+     * noktalar arasında yaklaşık eşittir; her thread'e tek bitişik blok düşer, lo ve hi'yi
+     * baştan bulma işi thread başına bir kez yapılır. W > 0 main'de denetlenir. */
     #pragma omp parallel default(none) shared(y, W, n, ham_x)
     {
         float *tp = bellek_ayir((size_t)n, sizeof(float), "detrend thread tamponu");
@@ -732,9 +734,9 @@ static void spektrum_duzelt(Spektrum *sp)
 }
 
 /* Z3: argmax indirgemesi için (değer, indeks) çifti ve eşitlikte küçük k kuralı.
- * Thread kopyasının başlangıcı (-∞, INT_MAX) birleştirmenin etkisiz elemanıdır: hiçbir gerçek
- * (değer, k) çiftini geçemez. Paylaşılan başlangıç değeri (yildiz_ara_ic, (-∞, 0)) seri
- * sürümdeki k_en = 0 ile aynıdır. */
+ * Thread kopyasının başlangıcı (-∞, INT_MAX) birleştirmenin etkisiz elemanıdır: NaN olmayan
+ * hiçbir gerçek (değer, k) çiftini geçemez (srd sonlu varsayılır, yildiz_ara_ic). Paylaşılan
+ * başlangıç değeri (yildiz_ara_ic, (-∞, 0)) seri sürümdeki k_en = 0 ile aynıdır. */
 typedef struct {
     double deger;
     int indeks;
@@ -913,7 +915,7 @@ static void yildiz_ara_ic(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dok
                           DetrendYolu detrend_yolu)
 {
     double *tt; float *x; Spektrum sp;
-    int m = yildiz_basla(y, a, detrend_yolu, &tt, &x, &sp, c);
+    const int m = yildiz_basla(y, a, detrend_yolu, &tt, &x, &sp, c);
     if (m == 0) return;
 
     const size_t tb_boy = (size_t)sp.nbmax + (size_t)sp.kmax + 2;
@@ -1054,10 +1056,10 @@ static void isle_lpt(Is *is)
     free(sira);
 }
 
-/* ------------------------------------------------------------------ Z4 aday B
- * Yıldız başına bir task; her yıldızın periyot döngüsü taskloop ile bloklara bölünür. Böylece
- * çok yıldızlı girdide (G1) yıldızlar, tek büyük yıldızlı girdide (G3) periyot blokları,
- * karışık girdide (G2) ikisi birlikte thread'lere dağılır. */
+/* ------------------------------------------------------------------ Z4: yıldız task'ı + taskloop
+ * Son strateji (z4_task). Yıldız başına bir task; her yıldızın periyot döngüsü taskloop ile
+ * bloklara bölünür. Böylece çok yıldızlı girdide (G1) yıldızlar, tek büyük yıldızlı girdide
+ * (G3) periyot blokları, karışık girdide (G2) ikisi birlikte thread'lere dağılır. */
 
 /* Yıldız başına taskloop task sayısı = Z4_GOREV_KATSAYI × takım boyu.
  * Sabit grainsize kullanılmaz: libgomp (GCC 13, libgomp/taskloop.c GOMP_taskloop) takımdaki
@@ -1065,7 +1067,8 @@ static void isle_lpt(Is *is)
  * onları üreten thread'de sırayla çalıştırır. grainsize(64) G3'te (nf = 51172) 799 task üretir
  * ve p <= 12'de periyot döngüsü fiilen seri kalır; libomp'ta bu sınır yoktur. Task sayısını
  * takım boyuna bağlamak eşiğin altında kalmayı ve her thread'e birkaç blok düşmesini sağlar.
- * Adaylar 4, 8, 16 yerelde ölçülür (-DZ4_GOREV_KATSAYI=...); seçilen değer varsayılan olur. */
+ * Yerel ölçümde 4, 8, 16 arasından 8 seçildi (16, GCC ile karışık girdide yavaştı);
+ * -DZ4_GOREV_KATSAYI=... yalnız deney içindir. */
 #ifndef Z4_GOREV_KATSAYI
 #  define Z4_GOREV_KATSAYI 8
 #endif
@@ -1116,15 +1119,15 @@ static size_t nokta_ust_siniri(const Is *is)
 
 /* Tampon kuralı (güvenlik): bir thread'in tamponu yalnız task scheduling point içermeyen kodda
  * kullanılır: taskloop gövdesindeki sr_k (bls_periyot) ve yıldız task'ındaki
- * yildiz_sonuclandir. Task'lar tied olduğundan (untied kullanılmaz) böyle bir parça başka bir
- * task tarafından kesilemez;
- * aynı thread'de tamponun iki kullanıcısı üst üste binemez. Bu fonksiyonlara scheduling point
- * (task, taskwait, taskyield, barrier, ...) eklenirse kural bozulur. */
+ * yildiz_sonuclandir (tamponu yalnız içindeki yildiz_bitir kullanır). Task'lar tied olduğundan
+ * (untied kullanılmaz) böyle bir parça başka bir task tarafından kesilemez; aynı thread'de
+ * tamponun iki kullanıcısı üst üste binemez. Bu fonksiyonlara scheduling point (task, taskwait,
+ * taskyield, barrier, ...) eklenirse kural bozulur. */
 static void yildiz_ara_task(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri,
                             Tampon *tamponlar, size_t tb_boy, size_t nokta_ust)
 {
     double *tt; float *x; Spektrum sp;
-    int m = yildiz_basla(y, a, DETREND_SERI, &tt, &x, &sp, c);
+    const int m = yildiz_basla(y, a, DETREND_SERI, &tt, &x, &sp, c);
     if (m == 0) return;
 
     /* Paylaşılan tampon bu yıldıza yetmiyorsa sınır dışına yazmak yerine dur (CERT ARR30-C). */
