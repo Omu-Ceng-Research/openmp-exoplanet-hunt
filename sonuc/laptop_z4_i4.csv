@@ -1,0 +1,5 @@
+problem,yontem,girdi,p,derleyici,places,bind,sure_s,metrik_adi,metrik,dogru,makine,zaman
+kolektif_otegezegen,z4_simd_i4_kapali,G2-karisik.lcb,8,gcc-15.2,cores,close,2.404270,yildiz/s,3.32741,1,DESKTOP-M2ROEBO,2026-12-17T19:17:59
+kolektif_otegezegen,z4_simd_i4_kapali,G3-uzun.lcb,8,gcc-15.2,cores,close,1.416513,yildiz/s,0.705959,1,DESKTOP-M2ROEBO,2026-12-17T19:18:07
+kolektif_otegezegen,z4_simd_i4_acik,G2-karisik.lcb,8,gcc-15.2,cores,close,2.375637,yildiz/s,3.36752,1,DESKTOP-M2ROEBO,2026-12-17T19:19:19
+kolektif_otegezegen,z4_simd_i4_acik,G3-uzun.lcb,8,gcc-15.2,cores,close,1.412995,yildiz/s,0.707717,1,DESKTOP-M2ROEBO,2026-12-17T19:19:27
