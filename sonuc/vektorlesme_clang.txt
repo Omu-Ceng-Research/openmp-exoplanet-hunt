@@ -1,0 +1,125 @@
+# Derleyici: Ubuntu clang version 18.1.3 (1ubuntu1)
+# Kaynak: kod/bls_paralel.c, commit e07cc5a
+# İşlemci: 11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz
+# Komut (kod/ içinde): clang -O3 -march=native -fopenmp -I../ortak -DYONTEM_ADI="z4_task_simd_c" -DYONTEM_z4_task -DBLS_SIMD -DBLS_TARAMA_c -Rpass=loop-vectorize -Rpass-missed=loop-vectorize -o bls_paralel bls_paralel.c -lm
+
+bls_paralel.c:1405:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+ 1405 |     for (int i = 1; i < argc; i++) {
+      |     ^
+bls_paralel.c:170:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  170 |     for (int32_t i = 0; i < n; i++) {
+      |     ^
+bls_paralel.c:179:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  179 |     for (uint32_t k = 0; k < m; k++) { free(y[k].t); free(y[k].f); }
+      |     ^
+bls_paralel.c:179:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+bls_paralel.c:179:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+bls_paralel.c:179:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+bls_paralel.c:1448:5: remark: vectorized loop (vectorization width: 4, interleaved count: 4) [-Rpass=loop-vectorize]
+ 1448 |     for (int k = 0; k < m; k++) npt += y[k].n;
+      |     ^
+bls_paralel.c:1323:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+ 1323 |     for (int k = 0; k < m; k++)
+      |     ^
+bls_paralel.c:1341:9: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+ 1341 |         for (int k = 0; k < dokum[i].nf; k++)
+      |         ^
+bls_paralel.c:1470:9: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+ 1470 |         for (int k = 0; k < m; k++) spektrum_birak(&dokum[k]);
+      |         ^
+bls_paralel.c:1474:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+ 1474 |     for (int k = 0; k < m; k++)
+      |     ^
+bls_paralel.c:1360:13: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+ 1360 |         if (sscanf(satir, "%lld,%d,%d,%d,%d,%lf,%lf,%lf,%lf,%lf,%lf,%lf", &tic, &sek, &n, &nk, &np,
+      |             ^
+bls_paralel.c:179:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  179 |     for (uint32_t k = 0; k < m; k++) { free(y[k].t); free(y[k].f); }
+      |     ^
+bls_paralel.c:1189:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+ 1189 |     for (int k = 0; k < is->m; k++) {
+      |     ^
+bls_paralel.c:1209:5: remark: vectorized loop (vectorization width: 4, interleaved count: 4) [-Rpass=loop-vectorize]
+ 1209 |     for (int k = 0; k < is->m; k++)
+      |     ^
+bls_paralel.c:1290:9: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+ 1290 |         for (int k = 0; k < is->m; k++) {
+      |         ^
+bls_paralel.c:333:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  333 |     for (int i = 0; i < y->n; i++) {
+      |     ^
+bls_paralel.c:295:5: remark: vectorized loop (vectorization width: 8, interleaved count: 4) [-Rpass=loop-vectorize]
+  295 |     for (int i = 0; i < m; i++) tampon[i] = fabsf(x[i]);
+      |     ^
+bls_paralel.c:264:13: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  264 |             while (a[j] > p) j--;
+      |             ^
+bls_paralel.c:263:13: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  263 |             while (a[i] < p) i++;
+      |             ^
+bls_paralel.c:299:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  299 |     for (int i = 0; i < m; i++)
+      |     ^
+bls_paralel.c:302:5: remark: vectorized loop (vectorization width: 8, interleaved count: 4) [-Rpass=loop-vectorize]
+  302 |     for (int i = 0; i < k; i++) x[i] -= ort;
+      |     ^
+bls_paralel.c:471:9: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  471 |         while (i < m && tt[i] < bas + b) { st += tt[i]; sx += x[i]; c++; i++; }
+      |         ^
+bls_paralel.c:280:13: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  280 |             while (a[j] > p) j--;
+      |             ^
+bls_paralel.c:279:13: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  279 |             while (a[i] < p) i++;
+      |             ^
+bls_paralel.c:824:5: remark: vectorized loop (vectorization width: 4, interleaved count: 1) [-Rpass=loop-vectorize]
+  824 |     for (int k = 0; k < nf; k++)
+      |     ^
+bls_paralel.c:850:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  850 |     for (int k = 0; k < nf; k++) {
+      |     ^
+bls_paralel.c:681:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  681 |     for (int i = 0; i < m; i++) {
+      |     ^
+bls_paralel.c:704:5: remark: vectorized loop (vectorization width: 8, interleaved count: 4) [-Rpass=loop-vectorize]
+  704 |     for (int e = 0; e < nep + 2; e++) c->n_gecis += gor[e];
+      |     ^
+bls_paralel.c:1255:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+ 1255 |     #pragma omp taskloop default(none) num_tasks(Z4_GOREV_KATSAYI * omp_get_num_threads()) \
+      |     ^
+bls_paralel.c:264:13: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  264 |             while (a[j] > p) j--;
+      |             ^
+bls_paralel.c:263:13: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  263 |             while (a[i] < p) i++;
+      |             ^
+bls_paralel.c:448:13: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  448 |             while (hi < n && y->t[hi] <= y->t[i] + 0.5 * W) hi++;
+      |             ^
+bls_paralel.c:447:13: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  447 |             while (y->t[lo] < y->t[i] - 0.5 * W) lo++;
+      |             ^
+bls_paralel.c:402:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  402 |     while (a < b) {
+      |     ^
+bls_paralel.c:392:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  392 |     while (a < b) {
+      |     ^
+bls_paralel.c:560:9: remark: vectorized loop (vectorization width: 4, interleaved count: 4) [-Rpass=loop-vectorize]
+  560 |         for (int i = 0; i < m; i++) {
+      |         ^
+bls_paralel.c:550:9: remark: vectorized loop (vectorization width: 4, interleaved count: 4) [-Rpass=loop-vectorize]
+  550 |         #pragma omp simd
+      |         ^
+bls_paralel.c:567:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  567 |     for (int i = 0; i < m; i++) {
+      |     ^
+bls_paralel.c:641:5: remark: vectorized loop (vectorization width: 4, interleaved count: 2) [-Rpass=loop-vectorize]
+  641 |     for (int b = 0; b < kmax; b++) { S[nb + 1 + b] = S[1 + b]; C[nb + 1 + b] = C[1 + b]; }
+      |     ^
+bls_paralel.c:642:5: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  642 |     for (int b = 1; b <= nb + kmax; b++) { S[b] += S[b - 1]; C[b] += C[b - 1]; }
+      |     ^
+bls_paralel.c:592:9: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+  592 |         for (int j = 0; j < nb; j++) {
+      |         ^

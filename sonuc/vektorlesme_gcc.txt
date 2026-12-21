@@ -1,0 +1,414 @@
+# Derleyici: gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+# Kaynak: kod/bls_paralel.c, commit e07cc5a
+# İşlemci: 11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz
+# Komut (kod/ içinde): gcc -O3 -march=native -fopenmp -I../ortak -DYONTEM_ADI="z4_task_simd_c" -DYONTEM_z4_task -DBLS_SIMD -DBLS_TARAMA_c -fopt-info-vec-optimized-missed -o bls_paralel bls_paralel.c -lm
+
+bls_paralel.c:260:25: missed: couldn't vectorize loop
+bls_paralel.c:260:25: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:262:18: missed: couldn't vectorize loop
+bls_paralel.c:262:18: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:262:18: missed: couldn't vectorize loop
+bls_paralel.c:262:18: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:264:25: missed: couldn't vectorize loop
+bls_paralel.c:264:25: missed: not vectorized: number of iterations cannot be computed.
+bls_paralel.c:263:25: missed: couldn't vectorize loop
+bls_paralel.c:263:25: missed: not vectorized: number of iterations cannot be computed.
+bls_paralel.c:179:28: missed: couldn't vectorize loop
+bls_paralel.c:179:40: missed: statement clobbers memory: free (_4);
+bls_paralel.c:179:40: missed: statement clobbers memory: free (_4);
+bls_paralel.c:179:54: missed: statement clobbers memory: free (_5);
+bls_paralel.c:180:5: missed: statement clobbers memory: free (y_10(D));
+bls_paralel.c:187:12: missed: statement clobbers memory: paket_birak (y_2(D), m_4(D));
+bls_paralel.c:188:5: missed: statement clobbers memory: fclose (fp_6(D));
+bls_paralel.c:189:5: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.30_1, 2, "Kullan\xc4\xb1m: %s -i paket.lcb -o adaylar.csv [se\xc3\xa7enekler]\n  --pmin G        en k\xc4\xb1sa periyot, g\xc3\xbcn (0.5)\n  --pmax G        en uzun periyot, g\xc3\xbcn (13; en \xc3\xa7ok taban/2)\n  --kutu DK       faz kutusu geni\xc5\x9fli\xc4\x9fi, dakika (15)\n  --detrend G     kayan medyan penceresi, g\xc3\xbcn (0.75)\n  --onbin DK      \xc3\xb6nceden binleme geni\xc5\x9fli\xc4\x9fi, dakika (0 = kapal\xc4\xb1)\n  --olc           bench.h ile \xc3\xb6l\xc3\xa7 (1 \xc4\xb1s\xc4\xb1nma + 5 tekrar), BENCH_CSV\'ye kaydet\n  --ref DOSYA     sonucu referans CSV ile kar\xc5\x9f\xc4\xb1la\xc5\x9ft\xc4\xb1r (dogru s\xc3\xbctunu)\n  --spektrum DOSYA  SR ve d\xc3\xbczeltilmi\xc5\x9f SR spektrumunu %%a bi\xc3\xa7iminde yaz (tan\xc4\xb1; --olc ile verilemez)\n", p_3(D));
+bls_paralel.c:1396:5: missed: statement clobbers memory: exit (1);
+bls_paralel.c:123:9: missed: statement clobbers memory: _1 = omp_in_parallel ();
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.62_3, 2, "%s\n", mesaj_6(D));
+bls_paralel.c:131:5: missed: statement clobbers memory: exit (1);
+bls_paralel.c:124:17: missed: statement clobbers memory: __builtin_GOMP_critical_name_start (&.gomp_critical_user_olumcul_hata);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.61_2, 2, "%s\n", mesaj_6(D));
+bls_paralel.c:127:13: missed: statement clobbers memory: _Exit (1);
+bls_paralel.c:590:13: missed: couldn't vectorize loop
+bls_paralel.c:590:13: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:592:27: missed: couldn't vectorize loop
+bls_paralel.c:595:70: missed: not vectorized: unsupported use in stmt.
+bls_paralel.c:642:23: missed: couldn't vectorize loop
+bls_paralel.c:642:45: missed: not vectorized: no vectype for stmt: _26 = *_25;
+ scalar_type: double
+bls_paralel.c:641:23: optimized: loop vectorized using 32 byte vectors
+bls_paralel.c:641:23: optimized:  loop versioned for vectorization because of possible aliasing
+bls_paralel.c:641:23: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:567:23: missed: couldn't vectorize loop
+bls_paralel.c:568:10: missed: not vectorized: no vectype for stmt: _120 = *_119;
+ scalar_type: double
+bls_paralel.c:552:27: optimized: loop vectorized using 32 byte vectors
+bls_paralel.c:552:27: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:560:27: missed: couldn't vectorize loop
+bls_paralel.c:561:27: missed: not vectorized: no vectype for stmt: _100 = *_99;
+ scalar_type: const double
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:10: missed: statement clobbers memory: __builtin_memset (S_50, 0, _8);
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:10: missed: statement clobbers memory: __builtin_memset (C_51, 0, _8);
+bls_paralel.c:627:17: missed: statement clobbers memory: olumcul ("BLS_SIMD: kutu indeksi tamponu ayr\xc4\xb1lmam\xc4\xb1\xc5\x9f (kutu_indeksi_ayir)");
+bls_paralel.c:1258:19: missed: couldn't vectorize loop
+bls_paralel.c:1258:19: missed: not vectorized: control flow in loop.
+bls_paralel.c:787:30: missed: statement clobbers memory: _36 = exp (_35);
+bls_paralel.c:919:12: missed: statement clobbers memory: _39 = bls_periyot (tt.66_20, x.65_18, m_9, _38, a_8, _16, &j, &d, &s, &r);
+bls_paralel.c:919:12: missed: statement clobbers memory: _48 = sqrt (_39);
+bls_paralel.c:1209:23: missed: couldn't vectorize loop
+bls_paralel.c:1268:13: missed: not vectorized: unsupported use in stmt.
+bls_paralel.c:1189:23: missed: couldn't vectorize loop
+bls_paralel.c:1268:13: missed: not vectorized: unsupported use in stmt.
+bls_paralel.c:1272:25: missed: statement clobbers memory: ayrilan_8 = omp_get_max_threads ();
+bls_paralel.c:145:15: missed: statement clobbers memory: p_75 = malloc (_73);
+bls_paralel.c:1268:13: missed: statement clobbers memory: __builtin_GOMP_parallel (isle_z4_task._omp_fn.0, &.omp_data_o.60, 0, 0);
+bls_paralel.c:1298:5: missed: statement clobbers memory: free (p_75);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "z4_task tampon dizisi", _72);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in boyut ta\xc5\x9fmas\xc4\xb1 (%zu \xc3\x97 %zu)", "z4_task tampon dizisi", _1, 24);
+bls_paralel.c:143:9: missed: statement clobbers memory: olumcul (&mesaj);
+bls_paralel.c:1199:28: missed: statement clobbers memory: olumcul ("z4_task: BLS tamponu boyu int s\xc4\xb1n\xc4\xb1r\xc4\xb1n\xc4\xb1 a\xc5\x9f\xc4\xb1yor (--pmax ya da --kutu)");
+bls_paralel.c:1280:13: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:1280:13: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:441:43: missed: couldn't vectorize loop
+bls_paralel.c:441:43: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:446:28: missed: couldn't vectorize loop
+bls_paralel.c:446:28: missed: not vectorized: control flow in loop.
+bls_paralel.c:447:29: missed: couldn't vectorize loop
+bls_paralel.c:447:29: missed: not vectorized: number of iterations cannot be computed.
+bls_paralel.c:447:24: missed: couldn't vectorize loop
+bls_paralel.c:447:24: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:448:34: missed: couldn't vectorize loop
+bls_paralel.c:448:34: missed: not vectorized: control flow in loop.
+bls_paralel.c:447:29: missed: couldn't vectorize loop
+bls_paralel.c:447:29: missed: not vectorized: number of iterations cannot be computed.
+bls_paralel.c:402:14: missed: couldn't vectorize loop
+bls_paralel.c:402:14: missed: not vectorized: unsupported outerloop form.
+bls_paralel.c:402:14: missed: couldn't vectorize loop
+bls_paralel.c:402:14: missed: not vectorized: control flow in loop.
+bls_paralel.c:392:14: missed: couldn't vectorize loop
+bls_paralel.c:392:14: missed: not vectorized: unsupported outerloop form.
+bls_paralel.c:392:14: missed: couldn't vectorize loop
+bls_paralel.c:392:14: missed: not vectorized: control flow in loop.
+bls_paralel.c:145:15: missed: statement clobbers memory: p_115 = malloc (_113);
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:29:10: missed: statement clobbers memory: __builtin___memcpy_chk (p_115, _72, _69, _113);
+bls_paralel.c:451:25: missed: statement clobbers memory: med_75 = secim (p_115, w_67, _73);
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:29:10: missed: statement clobbers memory: __builtin___memcpy_chk (p_115, _145, _147, _113);
+bls_paralel.c:451:25: missed: statement clobbers memory: med_141 = secim (p_115, w_149, _143);
+bls_paralel.c:454:9: missed: statement clobbers memory: free (p_115);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "detrend blok tamponu", _112);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in boyut ta\xc5\x9fmas\xc4\xb1 (%zu \xc3\x97 %zu)", "detrend blok tamponu", _31, 4);
+bls_paralel.c:143:9: missed: statement clobbers memory: olumcul (&mesaj);
+bls_paralel.c:1290:27: missed: couldn't vectorize loop
+bls_paralel.c:1290:27: missed: not vectorized: number of iterations cannot be computed.
+bls_paralel.c:145:15: missed: statement clobbers memory: p_53 = malloc (_51);
+bls_paralel.c:145:15: missed: statement clobbers memory: p_46 = malloc (_51);
+bls_paralel.c:145:15: missed: statement clobbers memory: p_39 = malloc (_37);
+bls_paralel.c:1287:17: missed: statement clobbers memory: __builtin_GOMP_barrier ();
+bls_paralel.c:1280:13: missed: statement clobbers memory: _19 = __builtin_GOMP_single_start ();
+bls_paralel.c:1280:13: missed: statement clobbers memory: __builtin_GOMP_task (isle_z4_task._omp_fn.1, &.omp_data_o.59, 0B, 40, 8, 1, 0, 0B, 0, 0B);
+bls_paralel.c:1280:13: missed: statement clobbers memory: __builtin_GOMP_barrier ();
+bls_paralel.c:504:5: missed: statement clobbers memory: free (_55);
+bls_paralel.c:504:18: missed: statement clobbers memory: free (_56);
+bls_paralel.c:504:31: missed: statement clobbers memory: free (_57);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "BLS kutu indeksleri B", _36);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in boyut ta\xc5\x9fmas\xc4\xb1 (%zu \xc3\x97 %zu)", "BLS kutu indeksleri B", nokta_ust_7, 4);
+bls_paralel.c:143:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "BLS tamponu C", _50);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "BLS tamponu S", _50);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in boyut ta\xc5\x9fmas\xc4\xb1 (%zu \xc3\x97 %zu)", "BLS tamponu S", tb_boy_8, 8);
+bls_paralel.c:143:9: missed: statement clobbers memory: olumcul (&mesaj);
+bls_paralel.c:1284:46: missed: statement clobbers memory: olumcul ("z4_task: tak\xc4\xb1m boyu tampon dizisini a\xc5\x9f\xc4\xb1yor");
+bls_paralel.c:1291:21: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:1291:21: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:1291:21: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:704:23: optimized: loop vectorized using 32 byte vectors
+bls_paralel.c:704:23: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:681:23: missed: couldn't vectorize loop
+bls_paralel.c:1221:13: missed: not vectorized: unsupported use in stmt.
+bls_paralel.c:850:23: missed: couldn't vectorize loop
+bls_paralel.c:852:25: missed: not vectorized: unsupported use in stmt.
+bls_paralel.c:824:23: missed: couldn't vectorize loop
+bls_paralel.c:824:23: missed: not vectorized: control flow in loop.
+bls_paralel.c:821:23: missed: couldn't vectorize loop
+bls_paralel.c:821:23: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:276:26: missed: couldn't vectorize loop
+bls_paralel.c:276:26: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:278:18: missed: couldn't vectorize loop
+bls_paralel.c:278:18: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:278:18: missed: couldn't vectorize loop
+bls_paralel.c:278:18: missed: not vectorized: loop nest containing two or more consecutive inner loops cannot be vectorized
+bls_paralel.c:280:25: missed: couldn't vectorize loop
+bls_paralel.c:280:25: missed: not vectorized: number of iterations cannot be computed.
+bls_paralel.c:279:25: missed: couldn't vectorize loop
+bls_paralel.c:279:25: missed: not vectorized: number of iterations cannot be computed.
+bls_paralel.c:468:14: missed: couldn't vectorize loop
+bls_paralel.c:468:14: missed: not vectorized: number of iterations cannot be computed.
+bls_paralel.c:469:24: missed: couldn't vectorize loop
+bls_paralel.c:469:24: missed: not vectorized: control flow in loop.
+bls_paralel.c:471:27: missed: couldn't vectorize loop
+bls_paralel.c:471:27: missed: not vectorized: control flow in loop.
+bls_paralel.c:302:23: optimized: loop vectorized using 32 byte vectors
+bls_paralel.c:302:23: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:299:23: missed: couldn't vectorize loop
+bls_paralel.c:299:23: missed: not vectorized: control flow in loop.
+bls_paralel.c:295:23: optimized: loop vectorized using 32 byte vectors
+bls_paralel.c:295:23: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:333:23: missed: couldn't vectorize loop
+bls_paralel.c:1221:13: missed: not vectorized: unsupported use in stmt.
+bls_paralel.c:145:15: missed: statement clobbers memory: p_119 = malloc (_117);
+bls_paralel.c:145:15: missed: statement clobbers memory: p_112 = malloc (_110);
+bls_paralel.c:145:15: missed: statement clobbers memory: p_166 = malloc (_110);
+bls_paralel.c:435:37: missed: statement clobbers memory: _124 = omp_get_num_threads ();
+bls_paralel.c:1221:13: missed: statement clobbers memory: __builtin_GOMP_taskloop (detrend_task._omp_fn.0, &.omp_data_o.91, 0B, 56, 8, 1280, _128, 0, 0, _128, 1);
+bls_paralel.c:145:15: missed: statement clobbers memory: p_159 = malloc (_110);
+bls_paralel.c:296:27: missed: statement clobbers memory: secim (p_159, m_212, _1081);
+bls_paralel.c:459:5: missed: statement clobbers memory: free (p_166);
+bls_paralel.c:460:5: missed: statement clobbers memory: free (p_159);
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:10: missed: statement clobbers memory: __builtin_memset (c_27(D), 0, 112);
+bls_paralel.c:296:27: missed: statement clobbers memory: _177 = secim (p_159, m_212, _1081);
+bls_paralel.c:459:5: missed: statement clobbers memory: free (p_166);
+bls_paralel.c:460:5: missed: statement clobbers memory: free (p_159);
+bls_paralel.c:459:5: missed: statement clobbers memory: free (p_166);
+bls_paralel.c:460:5: missed: statement clobbers memory: free (p_159);
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:10: missed: statement clobbers memory: __builtin_memset (c_27(D), 0, 112);
+bls_paralel.c:513:15: missed: statement clobbers memory: _264 = log1p (_263);
+bls_paralel.c:514:18: missed: statement clobbers memory: _269 = log (_268);
+bls_paralel.c:513:15: missed: statement clobbers memory: _320 = log1p (_263);
+bls_paralel.c:514:18: missed: statement clobbers memory: _325 = log (_268);
+bls_paralel.c:145:15: missed: statement clobbers memory: p_311 = malloc (_309);
+bls_paralel.c:145:15: missed: statement clobbers memory: p_304 = malloc (_309);
+bls_paralel.c:1255:69: missed: statement clobbers memory: _13 = omp_get_num_threads ();
+bls_paralel.c:1221:13: missed: statement clobbers memory: __builtin_GOMP_taskloop (yildiz_ara_task._omp_fn.0, &.omp_data_o.73, 0B, 64, 8, 1280, _43, 0, 0, _34, 1);
+bls_paralel.c:1264:48: missed: statement clobbers memory: _15 = omp_get_thread_num ();
+bls_paralel.c:145:15: missed: statement clobbers memory: p_386 = malloc (_384);
+bls_paralel.c:145:15: missed: statement clobbers memory: p_379 = malloc (4008);
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:29:10: missed: statement clobbers memory: __builtin___memcpy_chk (p_379, _400, _397, 4008);
+bls_paralel.c:823:5: missed: statement clobbers memory: free (p_379);
+bls_paralel.c:826:5: missed: statement clobbers memory: free (p_386);
+bls_paralel.c:826:5: missed: statement clobbers memory: free (p_386);
+bls_paralel.c:787:30: missed: statement clobbers memory: _495 = exp (_494);
+bls_paralel.c:866:5: missed: statement clobbers memory: bls_periyot (tt.68_20, x.67_19, m_106, _497, a_26(D), _18, &j, &d, &s, &r);
+bls_paralel.c:675:17: missed: statement clobbers memory: gor_537 = calloc (_536, 1);
+bls_paralel.c:699:47: missed: statement clobbers memory: _610 = sqrt (_824);
+bls_paralel.c:705:5: missed: statement clobbers memory: free (gor_537);
+bls_paralel.c:781:5: missed: statement clobbers memory: free (_512);
+bls_paralel.c:781:19: missed: statement clobbers memory: free (_330);
+bls_paralel.c:883:33: missed: not vectorized: more than one data ref in stmt: *dokum_yeri_48(D) = sp;
+bls_paralel.c:910:5: missed: statement clobbers memory: free (tt.70_22);
+bls_paralel.c:910:15: missed: statement clobbers memory: free (x.69_21);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 96, 2, 96, "bellek: ge\xc3\xa7i\xc5\x9f sayac\xc4\xb1 ayr\xc4\xb1lamad\xc4\xb1 (TIC %lld)", _538);
+bls_paralel.c:679:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "medyan tamponu", 4008);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "spektrum medyanlar\xc4\xb1", _383);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in boyut ta\xc5\x9fmas\xc4\xb1 (%zu \xc3\x97 %zu)", "spektrum medyanlar\xc4\xb1", _359, 8);
+bls_paralel.c:143:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 128, 2, 128, "z4_task: TIC %lld i\xc3\xa7in kutu indeksi tamponu yetersiz (%d > %zu)", _254, m_106, nokta_ust_31(D));
+bls_paralel.c:1241:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 128, 2, 128, "z4_task: TIC %lld i\xc3\xa7in BLS tamponu yetersiz (%d > %zu)", _254, _8, tb_boy_30(D));
+bls_paralel.c:1233:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "spektrum srd", _308);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "spektrum sr", _308);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in boyut ta\xc5\x9fmas\xc4\xb1 (%zu \xc3\x97 %zu)", "spektrum sr", _294, 8);
+bls_paralel.c:143:9: missed: statement clobbers memory: olumcul (&mesaj);
+bls_paralel.c:459:5: missed: statement clobbers memory: free (p_166);
+bls_paralel.c:460:5: missed: statement clobbers memory: free (p_159);
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:10: missed: statement clobbers memory: __builtin_memset (c_27(D), 0, 112);
+bls_paralel.c:900:36: missed: statement clobbers memory: free (p_119);
+bls_paralel.c:900:46: missed: statement clobbers memory: free (p_112);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "detrend tamponu", _109);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "detrend ham ak\xc4\xb1lar\xc4\xb1", _109);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "detrend ak\xc4\xb1lar\xc4\xb1", _109);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in %zu bayt ayr\xc4\xb1lamad\xc4\xb1", "detrend zamanlar\xc4\xb1", _116);
+bls_paralel.c:148:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&mesaj, 256, 2, 256, "bellek: %s i\xc3\xa7in boyut ta\xc5\x9fmas\xc4\xb1 (%zu \xc3\x97 %zu)", "detrend zamanlar\xc4\xb1", _62, 8);
+bls_paralel.c:143:9: missed: statement clobbers memory: olumcul (&mesaj);
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:10: missed: statement clobbers memory: __builtin_memset (c_27(D), 0, 112);
+bls_paralel.c:727:32: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:727:32: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:727:32: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:727:32: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:727:32: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:727:32: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:727:32: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:727:32: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:1292:13: missed: statement clobbers memory: yildiz_ara_task (_16, _13, _12, iftmp.63_21, tamponlar_5, tb_boy_4, nokta_ust_3);
+bls_paralel.c:1358:43: missed: couldn't vectorize loop
+bls_paralel.c:1358:43: missed: not vectorized: control flow in loop.
+bls_paralel.c:1474:23: missed: couldn't vectorize loop
+bls_paralel.c:1474:23: missed: not vectorized: control flow in loop.
+bls_paralel.c:1470:27: missed: couldn't vectorize loop
+bls_paralel.c:781:5: missed: statement clobbers memory: free (_232);
+bls_paralel.c:1340:23: missed: couldn't vectorize loop
+bls_paralel.c:1340:23: missed: not vectorized: control flow in loop.
+bls_paralel.c:1341:27: missed: couldn't vectorize loop
+bls_paralel.c:1341:27: missed: not vectorized: number of iterations cannot be computed.
+bls_paralel.c:1323:23: missed: couldn't vectorize loop
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (fp_374, 2, "%lld,%d,%d,%d,%d,%.7f,%.5f,%.2f,%.1f,%.2f,%.4f,%.9g,%d,%.1f,%.1f,%.1f\n", _394, _393, _392, _391, _390, _389, _388, _387, _386, _385, _384, _383, _382, _381, _380, _379);
+../ortak/bench.h:46:23: missed: couldn't vectorize loop
+../ortak/bench.h:47:21: missed: statement clobbers memory: t0_368 = omp_get_wtime ();
+bls_paralel.c:1448:23: optimized: loop vectorized using 32 byte vectors
+bls_paralel.c:225:50: missed: couldn't vectorize loop
+bls_paralel.c:225:50: missed: not vectorized: control flow in loop.
+bls_paralel.c:171:14: missed: couldn't vectorize loop
+bls_paralel.c:171:14: missed: not vectorized: control flow in loop.
+bls_paralel.c:1439:23: missed: couldn't vectorize loop
+bls_paralel.c:1439:23: missed: not vectorized: control flow in loop.
+bls_paralel.c:1406:25: missed: couldn't vectorize loop
+bls_paralel.c:1406:25: missed: not vectorized: control flow in loop.
+bls_paralel.c:1406:14: missed: statement clobbers memory: _5 = strcmp (_4, "-i");
+bls_paralel.c:1407:19: missed: statement clobbers memory: _10 = strcmp (_4, "-o");
+bls_paralel.c:1408:19: missed: statement clobbers memory: _15 = strcmp (_4, "--ref");
+bls_paralel.c:1409:19: missed: statement clobbers memory: _20 = strcmp (_4, "--pmin");
+bls_paralel.c:1410:19: missed: statement clobbers memory: _26 = strcmp (_4, "--pmax");
+bls_paralel.c:1411:19: missed: statement clobbers memory: _32 = strcmp (_4, "--kutu");
+bls_paralel.c:1412:19: missed: statement clobbers memory: _39 = strcmp (_4, "--detrend");
+bls_paralel.c:1413:19: missed: statement clobbers memory: _45 = strcmp (_4, "--onbin");
+bls_paralel.c:1414:19: missed: statement clobbers memory: _52 = strcmp (_4, "--olc");
+bls_paralel.c:1414:19: missed: statement clobbers memory: _336 = strcmp (_4, "--olc");
+bls_paralel.c:1415:19: missed: statement clobbers memory: _53 = strcmp (_4, "--spektrum");
+bls_paralel.c:1416:14: missed: statement clobbers memory: kullanim (_58);
+/usr/include/x86_64-linux-gnu/bits/stdlib-float.h:27:10: missed: statement clobbers memory: _230 = strtod (_50, 0B);
+/usr/include/x86_64-linux-gnu/bits/stdlib-float.h:27:10: missed: statement clobbers memory: _229 = strtod (_44, 0B);
+/usr/include/x86_64-linux-gnu/bits/stdlib-float.h:27:10: missed: statement clobbers memory: _228 = strtod (_37, 0B);
+/usr/include/x86_64-linux-gnu/bits/stdlib-float.h:27:10: missed: statement clobbers memory: _227 = strtod (_31, 0B);
+/usr/include/x86_64-linux-gnu/bits/stdlib-float.h:27:10: missed: statement clobbers memory: _226 = strtod (_25, 0B);
+bls_paralel.c:1440:22: missed: statement clobbers memory: _80 = lround (_79);
+bls_paralel.c:194:16: missed: statement clobbers memory: fp_249 = fopen (giris_304, "rb");
+bls_paralel.c:200:9: missed: statement clobbers memory: _250 = fseek (fp_249, 0, 2);
+bls_paralel.c:200:44: missed: statement clobbers memory: boy_251 = ftell (fp_249);
+bls_paralel.c:201:20: missed: statement clobbers memory: _252 = fseek (fp_249, 0, 0);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:212:12: missed: statement clobbers memory: _255 = __fread_alias (&sihir, 1, 8, fp_249);
+bls_paralel.c:210:40: missed: statement clobbers memory: _256 = memcmp (&sihir, "TESSLCB1", 8);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:212:12: missed: statement clobbers memory: _258 = __fread_alias (&m, 4, 1, fp_249);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:212:12: missed: statement clobbers memory: _259 = __fread_alias (&rez, 4, 1, fp_249);
+bls_paralel.c:221:17: missed: statement clobbers memory: y_271 = calloc (1, 40);
+bls_paralel.c:221:17: missed: statement clobbers memory: y_488 = calloc (_264, 40);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:215:10: missed: statement clobbers memory: _283 = __fread_chk (_275, _92, 8, 1, fp_249);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:215:10: missed: statement clobbers memory: _293 = __fread_chk (_285, _188, 4, 1, fp_249);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:215:10: missed: statement clobbers memory: _303 = __fread_chk (_295, _306, 4, 1, fp_249);
+bls_paralel.c:236:18: missed: statement clobbers memory: _319 = malloc (_318);
+bls_paralel.c:237:18: missed: statement clobbers memory: _321 = malloc (_320);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:215:10: missed: statement clobbers memory: _333 = __fread_chk (_319, _318, 8, _310, fp_249);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:212:12: missed: statement clobbers memory: _342 = __fread_alias (_335, 4, _310, fp_249);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.53_365, 2, "uyar\xc4\xb1: %s: son y\xc4\xb1ld\xc4\xb1zdan sonra %llu bayt fazla\n", giris_304, kalan_290);
+bls_paralel.c:250:5: missed: statement clobbers memory: fclose (fp_249);
+bls_paralel.c:1449:5: missed: statement clobbers memory: _91 = omp_get_max_threads ();
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.4_93, 2, "%s: %d y\xc4\xb1ld\xc4\xb1z, %lld nokta, p = %d\n", giris_304, m.55_367, npt_524, _91);
+bls_paralel.c:1451:15: missed: statement clobbers memory: c_174 = calloc (iftmp.5_137, 112);
+bls_paralel.c:1455:17: missed: statement clobbers memory: dokum_176 = calloc (iftmp.5_137, 48);
+bls_paralel.c:1463:21: missed: statement clobbers memory: t0_184 = omp_get_wtime ();
+bls_paralel.c:1312:26: missed: statement clobbers memory: isle_z4_task (&is);
+bls_paralel.c:1465:16: missed: statement clobbers memory: _100 = omp_get_wtime ();
+bls_paralel.c:1312:26: missed: statement clobbers memory: isle_z4_task (&is);
+../ortak/bench.h:47:21: missed: statement clobbers memory: t0_368 = omp_get_wtime ();
+bls_paralel.c:1312:26: missed: statement clobbers memory: isle_z4_task (&is);
+../ortak/bench.h:49:16: missed: statement clobbers memory: _369 = omp_get_wtime ();
+../ortak/bench.h:51:5: missed: statement clobbers memory: qsort (&t, 5, 8, bench_cmp);
+bls_paralel.c:1319:16: missed: statement clobbers memory: fp_374 = fopen (cikis_294, "w");
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __builtin_fwrite ("tic,sektor,n,n_kullanilan,n_periyot,periyot_g,t0_btjd,sure_saat,derinlik_ppm,snr,sde,sr,n_gecis,derinlik_tek_ppm,derinlik_cift_ppm,ikincil_ppm\n", 1, 143, fp_374);
+bls_paralel.c:1328:5: missed: statement clobbers memory: fclose (fp_374);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (fp_374, 2, "%lld,%d,%d,%d,%d,%.7f,%.5f,%.2f,%.1f,%.2f,%.4f,%.9g,%d,%.1f,%.1f,%.1f\n", _394, _393, _392, _391, _390, _389, _388, _387, _386, _385, _384, _383, _382, _381, _380, _379);
+bls_paralel.c:1328:5: missed: statement clobbers memory: fclose (fp_374);
+bls_paralel.c:1337:16: missed: statement clobbers memory: fp_396 = fopen (spektrum_529, "w");
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __builtin_fwrite ("# tic k sr srd\n", 1, 15, fp_396);
+bls_paralel.c:1343:9: missed: statement clobbers memory: _350 = fclose (fp_396);
+bls_paralel.c:1471:9: missed: statement clobbers memory: free (dokum_133);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (fp_396, 2, "%lld %d %a %a\n", _410, k_171, _406, _403);
+bls_paralel.c:1343:9: missed: statement clobbers memory: _416 = fclose (fp_396);
+bls_paralel.c:781:5: missed: statement clobbers memory: free (_232);
+bls_paralel.c:781:19: missed: statement clobbers memory: free (_233);
+bls_paralel.c:1471:9: missed: statement clobbers memory: free (dokum_133);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.19_113, 2, "uyar\xc4\xb1: TIC %lld: %s; s\xc4\xb1f\xc4\xb1rl\xc4\xb1 sat\xc4\xb1r yaz\xc4\xb1ld\xc4\xb1\n", _112, iftmp.18_138);
+bls_paralel.c:1353:16: missed: statement clobbers memory: fp_417 = fopen (ref_284, "r");
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:200:12: missed: statement clobbers memory: _418 = __fgets_alias (&satir, 1024, fp_417);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:200:12: missed: statement clobbers memory: _450 = __fgets_alias (&satir, 1024, fp_417);
+bls_paralel.c:1373:5: missed: statement clobbers memory: fclose (fp_417);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.128_455, 2, "referansla kar\xc5\x9f\xc4\xb1la\xc5\x9ft\xc4\xb1rma: %d/%d y\xc4\xb1ld\xc4\xb1z uyumlu\n", _454, m.55_367);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.127_452, 2, "referansta %d sat\xc4\xb1r, bu ko\xc5\x9fuda %d y\xc4\xb1ld\xc4\xb1z\n", k_580, m.55_367);
+bls_paralel.c:1360:13: missed: statement clobbers memory: _419 = sscanf (&satir, "%lld,%d,%d,%d,%d,%lf,%lf,%lf,%lf,%lf,%lf,%lf", &tic, &sek, &n, &nk, &np, &P, &t0, &D, &dp, &snr, &sde, &sr);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.126_448, 2, "uyumsuz: TIC %lld ref P=%.6f SDE=%.3f, bu P=%.6f SDE=%.3f\n", tic.114_426, P.124_447, sde.123_446, _445, _444);
+bls_paralel.c:1356:44: missed: statement clobbers memory: fclose (fp_417);
+bls_paralel.c:1354:16: missed: statement clobbers memory: perror (ref_284);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.24_116, 2, "s\xc3\xbcre: %.3f s  (%.2f y\xc4\xb1ld\xc4\xb1z/s)\n", sure_134, _115);
+bls_paralel.c:1482:26: missed: statement clobbers memory: ad_195 = strrchr (giris_304, 47);
+../ortak/bench.h:69:23: missed: statement clobbers memory: _462 = getenv ("BENCH_CSV");
+../ortak/bench.h:69:45: missed: statement clobbers memory: iftmp.129_463 = getenv ("BENCH_CSV");
+../ortak/bench.h:70:22: missed: statement clobbers memory: _464 = getenv ("OMP_PLACES");
+../ortak/bench.h:70:45: missed: statement clobbers memory: iftmp.130_465 = getenv ("OMP_PLACES");
+../ortak/bench.h:71:22: missed: statement clobbers memory: _466 = getenv ("OMP_PROC_BIND");
+../ortak/bench.h:71:48: missed: statement clobbers memory: iftmp.131_467 = getenv ("OMP_PROC_BIND");
+/usr/include/x86_64-linux-gnu/bits/unistd.h:145:10: missed: statement clobbers memory: __gethostname_alias (&makine, 64);
+../ortak/bench.h:73:34: missed: statement clobbers memory: _468 = time (0B);
+../ortak/bench.h:73:97: missed: statement clobbers memory: _469 = localtime (&now);
+../ortak/bench.h:73:46: missed: statement clobbers memory: strftime (&zaman, 32, "%Y-%m-%dT%H:%M:%S", _469);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&s, 64, 2, 64, "gcc-%d.%d", 13, 3);
+../ortak/bench.h:76:5: missed: statement clobbers memory: _470 = omp_get_max_threads ();
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: missed: statement clobbers memory: __builtin___snprintf_chk (&satir, 512, 2, 512, "%s,%s,%s,%d,%s,%s,%s,%.6f,%s,%.6g,%d,%s,%s\n", "kolektif_otegezegen", "z4_task_simd_c", iftmp.25_140, _470, &s, iftmp.130_471, iftmp.131_472, sure_134, "yildiz/s", _115, iftmp.21_139, &makine, &zaman);
+../ortak/bench.h:79:5: missed: statement clobbers memory: fputs (&satir, stdout.132_473);
+../ortak/bench.h:81:16: missed: statement clobbers memory: fp_475 = fopen (iftmp.129_474, "a");
+../ortak/bench.h:83:5: missed: statement clobbers memory: fseek (fp_475, 0, 2);
+../ortak/bench.h:84:9: missed: statement clobbers memory: _476 = ftell (fp_475);
+../ortak/bench.h:85:9: missed: statement clobbers memory: __builtin_fwrite ("problem,yontem,girdi,p,derleyici,places,bind,sure_s,metrik_adi,metrik,dogru,makine,zaman\n", 1, 89, fp_475);
+../ortak/bench.h:86:5: missed: statement clobbers memory: fputs (&satir, fp_475);
+../ortak/bench.h:87:5: missed: statement clobbers memory: fclose (fp_475);
+../ortak/bench.h:82:16: missed: statement clobbers memory: perror (iftmp.129_474);
+bls_paralel.c:1486:5: missed: statement clobbers memory: paket_birak (y_483, m.54_366);
+bls_paralel.c:1487:5: missed: statement clobbers memory: free (c_174);
+bls_paralel.c:1343:28: missed: statement clobbers memory: perror (spektrum_529);
+bls_paralel.c:1343:41: missed: statement clobbers memory: exit (1);
+bls_paralel.c:1338:16: missed: statement clobbers memory: perror (spektrum_529);
+bls_paralel.c:1338:29: missed: statement clobbers memory: exit (1);
+bls_paralel.c:1320:16: missed: statement clobbers memory: perror (cikis_294);
+bls_paralel.c:1320:29: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __builtin_fwrite ("bellek: spektrum d\xc3\xb6k\xc3\xbcm\xc3\xbc i\xc3\xa7in yer ayr\xc4\xb1lamad\xc4\xb1\n", 1, 50, stderr.13_98);
+bls_paralel.c:1456:95: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.9_96, 2, "bellek: %d aday i\xc3\xa7in yer ayr\xc4\xb1lamad\xc4\xb1\n", m.55_367);
+bls_paralel.c:1452:79: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.50_346, 2, "%s: y\xc4\xb1ld\xc4\xb1z %u verisi eksik\n", giris_304, k_589);
+bls_paralel.c:243:81: missed: statement clobbers memory: paket_hata (fp_249, y_488, m.51_348);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.48_322, 2, "%s: y\xc4\xb1ld\xc4\xb1z %u i\xc3\xa7in bellek ayr\xc4\xb1lamad\xc4\xb1\n", giris_304, k_576);
+bls_paralel.c:239:94: missed: statement clobbers memory: paket_hata (fp_249, y_488, m.49_324);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.46_314, 2, "%s: y\xc4\xb1ld\xc4\xb1z %u (TIC %lld): nokta say\xc4\xb1s\xc4\xb1 %d ge\xc3\xa7ersiz ya da dosyadan uzun\n", giris_304, k_588, _313, n_577);
+bls_paralel.c:234:13: missed: statement clobbers memory: paket_hata (fp_249, y_488, m.47_317);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.44_305, 2, "%s: y\xc4\xb1ld\xc4\xb1z %u ba\xc5\x9fl\xc4\xb1\xc4\x9f\xc4\xb1 okunamad\xc4\xb1\n", giris_304, k_300);
+bls_paralel.c:227:91: missed: statement clobbers memory: paket_hata (fp_249, y_488, m.45_307);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.43_269, 2, "%s: %u y\xc4\xb1ld\xc4\xb1z i\xc3\xa7in bellek ayr\xc4\xb1lamad\xc4\xb1\n", giris_304, m.34_262);
+bls_paralel.c:188:5: missed: statement clobbers memory: fclose (fp_249);
+bls_paralel.c:189:5: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.38_266, 2, "%s: y\xc4\xb1ld\xc4\xb1z say\xc4\xb1s\xc4\xb1 %u dosya boyutuyla uyumsuz\n", giris_304, m.34_262);
+bls_paralel.c:188:5: missed: statement clobbers memory: fclose (fp_249);
+bls_paralel.c:189:5: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.33_260, 2, "%s: ba\xc5\x9fl\xc4\xb1k okunamad\xc4\xb1\n", giris_304);
+bls_paralel.c:188:5: missed: statement clobbers memory: fclose (fp_249);
+bls_paralel.c:189:5: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.32_257, 2, "%s: TESSLCB1 paketi de\xc4\x9fil\n", giris_304);
+bls_paralel.c:188:5: missed: statement clobbers memory: fclose (fp_249);
+bls_paralel.c:189:5: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __fprintf_chk (stderr.31_254, 2, "%s: dosya %llu bayt, paket ba\xc5\x9fl\xc4\xb1\xc4\x9f\xc4\xb1ndan (%u bayt) k\xc4\xb1sa\n", giris_304, kalan_253, 16);
+bls_paralel.c:188:5: missed: statement clobbers memory: fclose (fp_249);
+bls_paralel.c:189:5: missed: statement clobbers memory: exit (1);
+bls_paralel.c:201:51: missed: statement clobbers memory: perror (giris_304);
+bls_paralel.c:188:5: missed: statement clobbers memory: fclose (fp_249);
+bls_paralel.c:189:5: missed: statement clobbers memory: exit (1);
+bls_paralel.c:195:16: missed: statement clobbers memory: perror (giris_304);
+bls_paralel.c:195:29: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __builtin_fwrite ("ge\xc3\xa7ersiz se\xc3\xa7enek de\xc4\x9feri: pmin > 0, pmax > pmin, kutu >= 0.1 dk, detrend > 0, onbin = 0 ya da >= 1 dk olmal\xc4\xb1\n", 1, 112, stderr.1_76);
+bls_paralel.c:1433:9: missed: statement clobbers memory: exit (1);
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:79:10: missed: statement clobbers memory: __builtin_fwrite ("--spektrum ile --olc birlikte verilemez\n", 1, 40, stderr.0_66);
+bls_paralel.c:1422:9: missed: statement clobbers memory: exit (1);
+bls_paralel.c:1418:27: missed: statement clobbers memory: kullanim (_62);
+bls_paralel.c:1437:18: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:1437:18: optimized: basic block part vectorized using 32 byte vectors
+bls_paralel.c:1437:18: optimized: basic block part vectorized using 32 byte vectors
