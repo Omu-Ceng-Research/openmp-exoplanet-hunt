@@ -102,26 +102,6 @@ for girdi in ("G1-ffi", "G2-karisik", "G3-uzun"):
 
     is_yukleri[girdi + ".lcb"] = (yildiz, toplam)
 
-is_yukleri = {}
-
-for girdi in ("G1-ffi", "G2-karisik", "G3-uzun"):
-    dosya = KOK / "kod" / f"{girdi}_seri.csv"
-
-    if not dosya.is_file():
-        print(f"UYARI: Aday dosyasi eksik: {dosya}")
-        continue
-
-    with dosya.open(encoding="utf-8-sig") as f:
-        satirlar = list(csv.DictReader(f))
-
-    yildiz = len(satirlar)
-    toplam = sum(
-        int(s["n_kullanilan"]) * int(s["n_periyot"])
-        for s in satirlar
-    )
-
-    is_yukleri[girdi + ".lcb"] = (yildiz, toplam)
-
 sonuclar = []
 eksik = 0
 
@@ -150,10 +130,6 @@ for anahtar, sure in sorted(sureler.items()):
         Path(girdi).name, (None, None)
     )
 
-    yildiz, toplam = is_yukleri.get(
-        Path(girdi).name, (None, None)
-    )
-
     sonuclar.append({
         "problem": problem,
         "makine": makine,
@@ -168,14 +144,6 @@ for anahtar, sure in sorted(sureler.items()):
         "hizlanma": f"{hizlanma:.6f}",
         "verim": f"{verim:.6f}",
         "karp_flatt": f"{e:.6f}" if e is not None else "",
-        "yildiz_s": (
-            f"{yildiz / sure:.6f}"
-            if yildiz is not None else ""
-        ),
-        "katlama_10e9_s": (
-            f"{toplam / sure / 1e9:.6f}"
-            if toplam is not None else ""
-        ),
         "yildiz_s": (
             f"{yildiz / sure:.6f}"
             if yildiz is not None else ""
