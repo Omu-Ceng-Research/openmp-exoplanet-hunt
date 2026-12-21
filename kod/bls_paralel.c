@@ -977,7 +977,7 @@ static void isle_seri(Is *is)
  * p'de büyük yıldızı başka yıldızlarla aynı thread'e verebilir; dynamic,1 boşalan thread'e
  * sıradaki yıldızı verir. G1'de yıldızlar neredeyse eşit olduğundan üç schedule pratikte aynıdır.
  * Bir iterasyon bir yıldızın tamamı olduğundan dağıtım yükü önemsizdir, chunk büyütmek dengeyi
- * bozar; bu yüzden Z1 için önerilen schedule dynamic,1'dir (sunucu ölçümüyle doğrulanacak). */
+ * bozar; bu yüzden Z1 için önerilen schedule dynamic,1'dir (ölçüm: RAPOR.md Tablo 6). */
 static void isle_dis(Is *is)
 {
     /* Yıldızlar birbirinden bağımsızdır: yildiz_ara_seri kendi belleğini kendisi ayırır ve
@@ -1160,9 +1160,9 @@ static void isle_lpt(Is *is)
  * task sayısı ile üretilecek task sayısının toplamı 64 × takım boyunu aşarsa bütün blokları
  * onları üreten thread'de sırayla çalıştırır. grainsize(64) G3'te (nf = 51172) 799 task üretir
  * ve p <= 12'de periyot döngüsü fiilen seri kalır; libomp'ta bu sınır yoktur. Task sayısını
- * takım boyuna bağlamak eşiğin altında kalmayı ve her thread'e birkaç blok düşmesini sağlar.
- * Varsayılan 8: 6–12 thread'lik takımda yıldız başına 48–96 task, eşiğin altında kalır;
- * -DZ4_GOREV_KATSAYI=... yalnız deney içindir. */
+ * takım boyuna bağlamak her thread'e birkaç blok düşürür. Varsayılan 8 (6–12 thread'de 48–96
+ * task) tek başına eşiğin altındadır; bekleyen yıldız task'larıyla eşik aşılırsa bloklar üreten
+ * thread'de sırayla koşar, sonuç değişmez. -DZ4_GOREV_KATSAYI=... yalnız deney içindir. */
 #ifndef Z4_GOREV_KATSAYI
 #  define Z4_GOREV_KATSAYI 8
 #endif
