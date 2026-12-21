@@ -975,7 +975,7 @@ static void isle_seri(Is *is)
  * Yıldızların nokta sayısı yaklaşık 1.200 ile 55.000 arasında değişir (README §5) ve maliyetleri
  * çok farklıdır: G2'de en büyük yıldız toplam işin yaklaşık yarısıdır. static ve guided küçük
  * p'de büyük yıldızı başka yıldızlarla aynı thread'e verebilir; dynamic,1 boşalan thread'e
- * sıradaki yıldızı verir. G1'de yıldızlar neredeyse eşit olduğundan üç schedule pratikte aynıdır.
+ * sıradaki yıldızı verir. G1'de yıldızlar benzer büyüklüktedir; fark derleyiciye göre değişir.
  * Bir iterasyon bir yıldızın tamamı olduğundan dağıtım yükü önemsizdir, chunk büyütmek dengeyi
  * bozar; bu yüzden Z1 için önerilen schedule dynamic,1'dir (ölçüm: RAPOR.md Tablo 6). */
 static void isle_dis(Is *is)
