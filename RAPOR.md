@@ -33,33 +33,110 @@
 
 ## 4. Süre ve hızlanma
 
-**Tablo 2. Süre (s), girdi: ______ , derleyici: ______** (G1, G2, G3 için ayrı tablo)
+Son strateji (Z4) sütunu teslim sürümüdür: z4_task (yıldız başına task, periyot blokları taskloop) ve İ1 vektörleştirmesi (`SIMD=c`). Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `close`.
+
+**Tablo 2. Süre (s), girdi: G1-ffi , derleyici: GCC 13.3**
 
 | p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
 |---|---|---|---|---|---|
-| 1 | | | | | |
-| 2 | | | | | |
-| 4 | | | | | |
-| 8 | | | | | |
-| 16 | | | | | |
-| P_fiz = | | | | | |
-| P_mant = | | | | | |
+| 1 | 11,466 | 11,435 | 11,600 | 11,512 | 12,272 |
+| 2 | — | 6,040 | 6,141 | 6,169 | 6,561 |
+| 4 | — | 3,464 | 3,451 | 3,470 | 3,728 |
+| 8 | — | — | — | — | — |
+| 16 | — | — | — | — | — |
+| P_fiz = 6 | — | 2,868 | 2,509 | 2,505 | 2,725 |
+| P_mant = 12 | — | 2,286 | 2,177 | 4,156 | 2,426 |
 
-**Tablo 3. Hızlanma S = T_seri / T_p ve verim E = S / p, p = P_fiz**
+**Tablo 2. Süre (s), girdi: G1-ffi , derleyici: Clang 18.1**
 
-| Girdi | Dış dyn.: S | Dış dyn.: E | İç: S | İç: E | Son strateji: S | Son strateji: E |
-|---|---|---|---|---|---|---|
-| G1-ffi | | | | | | |
-| G2-karisik | | | | | | |
-| G3-uzun | | | | | | |
+| p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
+|---|---|---|---|---|---|
+| 1 | 9,917 | 10,073 | 10,104 | 9,907 | 11,479 |
+| 2 | — | 5,439 | 5,396 | 5,246 | 6,012 |
+| 4 | — | 2,998 | 2,989 | 3,001 | 3,290 |
+| 8 | — | — | — | — | — |
+| 16 | — | — | — | — | — |
+| P_fiz = 6 | — | 2,224 | 2,209 | 2,168 | 2,350 |
+| P_mant = 12 | — | 1,970 | 1,949 | 5,022 | 2,078 |
 
-**Tablo 4. Verim hızı, p = P_fiz, son strateji.** "Katlama hızı" = Σ (n_kullanilan × n_periyot) / süre; çıktı CSV'sinden hesaplanmaktadır.
+**Tablo 2. Süre (s), girdi: G2-karisik , derleyici: GCC 13.3**
 
-| Girdi | yıldız/s | katlama hızı (10⁹ nokta·periyot/s) |
-|---|---|---|
-| G1-ffi | | |
-| G2-karisik | | |
-| G3-uzun | | |
+| p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
+|---|---|---|---|---|---|
+| 1 | 19,816 | 19,785 | 19,746 | 19,708 | 14,082 |
+| 2 | — | 17,539 | 13,058 | 10,962 | 7,567 |
+| 4 | — | 11,808 | 10,910 | 6,501 | 4,303 |
+| 8 | — | — | — | — | — |
+| 16 | — | — | — | — | — |
+| P_fiz = 6 | — | 11,796 | 10,845 | 4,868 | 3,123 |
+| P_mant = 12 | — | 10,838 | 10,874 | 4,611 | 2,695 |
+
+**Tablo 2. Süre (s), girdi: G2-karisik , derleyici: Clang 18.1**
+
+| p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
+|---|---|---|---|---|---|
+| 1 | 17,313 | 17,549 | 17,301 | 17,351 | 13,384 |
+| 2 | — | 15,373 | 11,900 | 10,008 | 7,242 |
+| 4 | — | 10,822 | 10,679 | 5,886 | 4,052 |
+| 8 | — | — | — | — | — |
+| 16 | — | — | — | — | — |
+| P_fiz = 6 | — | 10,736 | 10,161 | 4,410 | 2,923 |
+| P_mant = 12 | — | 10,013 | 9,982 | 4,637 | 2,635 |
+
+**Tablo 2. Süre (s), girdi: G3-uzun , derleyici: GCC 13.3**
+
+| p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
+|---|---|---|---|---|---|
+| 1 | 10,228 | 10,247 | 10,208 | 10,244 | 7,087 |
+| 2 | — | 10,245 | 10,234 | 5,611 | 3,913 |
+| 4 | — | 10,192 | 10,191 | 3,294 | 2,119 |
+| 8 | — | — | — | — | — |
+| 16 | — | — | — | — | — |
+| P_fiz = 6 | — | 10,211 | 10,228 | 2,471 | 1,538 |
+| P_mant = 12 | — | 10,206 | 10,220 | 2,230 | 1,360 |
+
+**Tablo 2. Süre (s), girdi: G3-uzun , derleyici: Clang 18.1**
+
+| p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
+|---|---|---|---|---|---|
+| 1 | 9,353 | 9,397 | 9,342 | 9,412 | 6,758 |
+| 2 | — | 9,356 | 9,374 | 5,182 | 3,793 |
+| 4 | — | 9,378 | 9,415 | 2,968 | 2,071 |
+| 8 | — | — | — | — | — |
+| 16 | — | — | — | — | — |
+| P_fiz = 6 | — | 9,476 | 9,394 | 2,210 | 1,456 |
+| P_mant = 12 | — | 9,505 | 9,387 | 2,089 | 1,383 |
+
+p = 8 ve 16 ölçülmedi: makinede 6 fiziksel çekirdek var; ikinin kuvvetleri P_fiz'e kadar alındı (OLCUM_KURALLARI madde 3). Seri kod tek thread'le çalışır; değeri p = 1 satırındadır.
+
+**Tablo 3. Hızlanma S = T_seri / T_p ve verim E = S / p, p = P_fiz = 6, derleyici: GCC 13.3**
+
+| Girdi | T_seri (s) | Dış dyn.: S | Dış dyn.: E | İç: S | İç: E | Son strateji: S | Son strateji: E |
+|---|---|---|---|---|---|---|---|
+| G1-ffi | 9,917 | 3,95 | 0,66 | 3,96 | 0,66 | 3,64 | 0,61 |
+| G2-karisik | 17,313 | 1,60 | 0,27 | 3,56 | 0,59 | 5,54 | 0,92 |
+| G3-uzun | 9,353 | 0,91 | 0,15 | 3,79 | 0,63 | 6,08 | 1,01 |
+
+**Tablo 3. Hızlanma S = T_seri / T_p ve verim E = S / p, p = P_fiz = 6, derleyici: Clang 18.1**
+
+| Girdi | T_seri (s) | Dış dyn.: S | Dış dyn.: E | İç: S | İç: E | Son strateji: S | Son strateji: E |
+|---|---|---|---|---|---|---|---|
+| G1-ffi | 9,917 | 4,49 | 0,75 | 4,58 | 0,76 | 4,22 | 0,70 |
+| G2-karisik | 17,313 | 1,70 | 0,28 | 3,93 | 0,65 | 5,92 | 0,99 |
+| G3-uzun | 9,353 | 1,00 | 0,17 | 4,23 | 0,71 | 6,42 | 1,07 |
+
+T_seri, iki derleyicideki seri sürelerin (`bls_seri`) en kısasıdır (OLCUM_KURALLARI madde 4); üç girdide de Clang. G3'te son stratejinin E > 1 değeri süper doğrusal ölçeklenme değildir: İ1 vektörleştirmesi G2 ve G3'te tek thread'de de seri koddan hızlıdır (p = 1 süresi / seri süresi, GCC: G2 0,71, G3 0,69; Tablo 2). Ayrıntı §4 metnindedir.
+
+**Tablo 4. Verim hızı, p = P_fiz = 6, son strateji.** "Katlama hızı" = Σ (n_kullanilan × n_periyot) / süre; çıktı CSV'sinden hesaplanmaktadır.
+
+| Girdi | Derleyici | yıldız/s | katlama hızı (10⁹ nokta·periyot/s) |
+|---|---|---|---|
+| G1-ffi | GCC 13.3 | 23,49 | 0,485 |
+| G1-ffi | Clang 18.1 | 27,23 | 0,562 |
+| G2-karisik | GCC 13.3 | 2,56 | 1,647 |
+| G2-karisik | Clang 18.1 | 2,74 | 1,759 |
+| G3-uzun | GCC 13.3 | 0,65 | 1,828 |
+| G3-uzun | Clang 18.1 | 0,69 | 1,931 |
 
 **Tablo 5. Karp–Flatt deneysel seri payı e = (1/S − 1/p) / (1 − 1/p)**
 
@@ -70,17 +147,31 @@
 | 8 | | | |
 | P_fiz | | | |
 
-**Tablo 6. Schedule ve strateji karşılaştırması, p = P_fiz, süre (s)**
+**Tablo 6. Schedule ve strateji karşılaştırması, p = P_fiz = 6, süre (s), derleyici: GCC 13.3**
 
 | Strateji | G1-ffi | G2-karisik | G3-uzun |
 |---|---|---|---|
-| Dış, `static` | | | |
-| Dış, `dynamic,1` | | | |
-| Dış, `guided` | | | |
-| Dış, LPT + `dynamic,1` (İ2) | | | |
-| İç, chunk = ____ | | | |
-| İç içe / task + taskloop (Z4) | | | |
-| + `simd` (İ1) | | | |
+| Dış, `static` | 2,868 | 11,796 | 10,211 |
+| Dış, `dynamic,1` | 2,509 | 10,845 | 10,228 |
+| Dış, `guided` | 2,507 | 10,811 | 10,223 |
+| Dış, LPT + `dynamic,1` (İ2) | 2,581 | 10,790 | 10,233 |
+| İç, chunk = 32 | 2,505 | 4,868 | 2,471 |
+| İç içe / task + taskloop (Z4) | **2,447** | 4,346 | 2,247 |
+| + `simd` (İ1) | 2,725 | **3,123** | **1,538** |
+
+**Tablo 6. Schedule ve strateji karşılaştırması, p = P_fiz = 6, süre (s), derleyici: Clang 18.1**
+
+| Strateji | G1-ffi | G2-karisik | G3-uzun |
+|---|---|---|---|
+| Dış, `static` | 2,224 | 10,736 | 9,476 |
+| Dış, `dynamic,1` | 2,209 | 10,161 | 9,394 |
+| Dış, `guided` | 2,198 | 9,848 | 9,394 |
+| Dış, LPT + `dynamic,1` (İ2) | 2,170 | 9,805 | 9,417 |
+| İç, chunk = 32 | **2,168** | 4,410 | 2,210 |
+| İç içe / task + taskloop (Z4) | 2,173 | 3,911 | 1,999 |
+| + `simd` (İ1) | 2,350 | **2,923** | **1,456** |
+
+Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `close`. Z4 satırı z4_task'tır (yıldız başına task, periyot blokları taskloop); son satır aynı stratejinin İ1 vektörleştirmesiyle (`SIMD=c`) teslim sürümüdür. Her sütunda en kısa süre kalın.
 
 [Tabloların yorumu: hızlanmanın nerede doygunluğa ulaştığı, Karp–Flatt e değerinin p ile nasıl değiştiği ve bunun nedeni.]
 
