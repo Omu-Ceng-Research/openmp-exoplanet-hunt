@@ -1,0 +1,13 @@
+problem,yontem,girdi,p,derleyici,places,bind,sure_s,metrik_adi,metrik,dogru,makine,zaman
+kolektif_otegezegen,dis_dinamik,G1-ffi.lcb,2,gcc-13.3,-,-,4.151667,yildiz/s,15.4155,1,DESKTOP-V1OMILN,2026-12-14T15:32:20
+kolektif_otegezegen,dis_lpt,G1-ffi.lcb,2,gcc-13.3,-,-,4.203043,yildiz/s,15.2271,1,DESKTOP-V1OMILN,2026-12-14T15:32:47
+kolektif_otegezegen,dis_dinamik,G1-ffi.lcb,4,gcc-13.3,-,-,2.449447,yildiz/s,26.1283,1,DESKTOP-V1OMILN,2026-12-14T15:33:02
+kolektif_otegezegen,dis_lpt,G1-ffi.lcb,4,gcc-13.3,-,-,2.427421,yildiz/s,26.3654,1,DESKTOP-V1OMILN,2026-12-14T15:33:18
+kolektif_otegezegen,dis_dinamik,G1-ffi.lcb,8,gcc-13.3,-,-,1.476869,yildiz/s,43.3349,1,DESKTOP-V1OMILN,2026-12-14T15:33:27
+kolektif_otegezegen,dis_lpt,G1-ffi.lcb,8,gcc-13.3,-,-,1.485068,yildiz/s,43.0957,1,DESKTOP-V1OMILN,2026-12-14T15:33:36
+kolektif_otegezegen,dis_dinamik,G2-karisik.lcb,2,gcc-13.3,-,-,8.478066,yildiz/s,0.943611,1,DESKTOP-V1OMILN,2026-12-14T15:34:28
+kolektif_otegezegen,dis_lpt,G2-karisik.lcb,2,gcc-13.3,-,-,6.848248,yildiz/s,1.16818,1,DESKTOP-V1OMILN,2026-12-14T15:35:11
+kolektif_otegezegen,dis_dinamik,G2-karisik.lcb,4,gcc-13.3,-,-,6.772123,yildiz/s,1.18131,1,DESKTOP-V1OMILN,2026-12-14T15:35:54
+kolektif_otegezegen,dis_lpt,G2-karisik.lcb,4,gcc-13.3,-,-,6.704290,yildiz/s,1.19327,1,DESKTOP-V1OMILN,2026-12-14T15:36:38
+kolektif_otegezegen,dis_dinamik,G2-karisik.lcb,8,gcc-13.3,-,-,6.627101,yildiz/s,1.20716,1,DESKTOP-V1OMILN,2026-12-14T15:37:20
+kolektif_otegezegen,dis_lpt,G2-karisik.lcb,8,gcc-13.3,-,-,6.615934,yildiz/s,1.2092,1,DESKTOP-V1OMILN,2026-12-14T15:38:02
