@@ -17,6 +17,30 @@
 
 [Z1–Z4 adımlarının nasıl gerçeklendiği anlatılmalıdır. Z4 kararı ölçümle gerekçelendirilmelidir: hangi strateji neden seçilmiştir, diğerleri hangi girdide neden geride kalmıştır. Yapılan ileri adımlar (İ1–İ5) belirtilmelidir.]
 
+### Z4: son strateji
+
+Son strateji iç içe görev yapısıdır (`z4_task`): her yıldız bir task olur ve yıldızın periyot döngüsü `taskloop` ile bloklara bölünür. Böylece G1'de yıldızlar, G3'te tek yıldızın periyot blokları, G2'de ikisi birlikte thread'lere dağılır. Blok sayısı sabit `grainsize` yerine takım boyunun 8 katıdır (`num_tasks`): libgomp, takımdaki ve üretilecek task sayısının toplamı takım boyunun 64 katını aşınca blokları üreten thread'de sırayla çalıştırır; sabit `grainsize(64)` G3'te periyot döngüsünü fiilen seri bırakıyordu. Yalnız iç paralellik bulunan G3'te detrend'in seri payı, kayan medyanın yıldız task'ı içinde `taskloop` ile paralelleştirilmesiyle azaltılmıştır.
+
+Seçim ölçümle yapılmıştır (Tablo 3, Tablo 6, Şekil 1, Şekil 2; p = 6). Dış döngü stratejileri G3'te hızlanmaz (S ≈ 1), çünkü tek yıldız tek thread'e düşer; G2'de en uzun yıldız toplam süreyi belirler (S ≈ 1,6). İç strateji yıldızları sırayla işler, yıldızlar arasında paralellik yoktur; G2'de 3,56'da kalır (GCC). Son strateji G2'de 5,54 (Clang 5,92), G3'te 6,08 (Clang 6,42) hızlanma verir. G1'de stratejiler birbirine yakındır; son strateji en hızlısından GCC'de %11, Clang'da %8 yavaştır. Bu fark `simd` sürümünde ortaya çıkar, nedeni ölçülmemiştir. Yine de hız notunda kullanılan G1 ve G3 geometrik ortalaması en yüksek olan stratejidir: GCC'de 4,70 (`simd`'siz 4,11, iç 3,87), Clang'da 5,21 (4,62, 4,40).
+
+![Şekil 1. Hızlanma, GCC 13.3](sekil/hizlanma_gcc.png)
+
+![Şekil 2. Hızlanma, Clang 18.1](sekil/hizlanma_clang.png)
+
+*Şekil 1–2. Hızlanma S = T_seri / T_p; T_seri iki derleyicinin en kısa seri süresidir. Gri alan fiziksel çekirdek sayısının (P_fiz = 6) üstüdür.*
+
+### İ1 ve İ3
+
+İ1'de katlama döngüsü ikiye ayrılmıştır: kutu indeksi `#pragma omp simd` ile hesaplanır, saçılımlı toplama ayrı bir döngüdedir; kutu taraması dallanmasızdır. Derleyici raporlarına göre (`sonuc/vektorlesme_gcc.txt`, `sonuc/vektorlesme_clang.txt`) kutu indeksi döngüsü iki derleyicide de vektörleşmiş, saçılımlı toplama ve tarama vektörleşmemiştir. Kazanç G2'de %25–28, G3'te %27–32'dir (Tablo 6). İ3'te `--onbin 10`, D kümesinde (p = 6, GCC) süreyi 51,8 s'den 23,2 s'ye indirmiş, geri bulma oranı (0,766) ve yanlış alarm sayısı değişmemiştir (Tablo 7).
+
+| Döngü (`kod/bls_paralel.c`, satır) | GCC 13.3 | Clang 18.1 |
+|---|---|---|
+| Kutu indeksi, `omp simd` (550–552) | `optimized: loop vectorized using 32 byte vectors` | `vectorized loop (vectorization width: 4, interleaved count: 4)` |
+| Saçılımlı toplama (567) | `missed: couldn't vectorize loop` | `loop not vectorized` |
+| Kutu tarama (592) | `missed: couldn't vectorize loop` | `loop not vectorized` |
+
+Tam çıktılar `sonuc/vektorlesme_gcc.txt` ve `sonuc/vektorlesme_clang.txt`; derleme komutu dosyaların başında.
+
 ## 3. Ölçüm ortamı
 
 **Tablo 1. Ölçüm ortamı**
