@@ -15,6 +15,12 @@
 
 [Z1–Z4 adımlarının nasıl gerçeklendiği anlatılmalıdır. Z4 kararı ölçümle gerekçelendirilmelidir: hangi strateji neden seçilmiştir, diğerleri hangi girdide neden geride kalmıştır. Yapılan ileri adımlar (İ1–İ5) belirtilmelidir.]
 
+### Z1, İ2 ve İ5: Dış döngü ve thread bağlama
+
+Yıldız döngüsü `parallel for` ile paralelleştirildi. Her yıldız seri yoldaki `yildiz_ara_seri` ile hesaplandığı için çıktı seriyle bit düzeyinde aynıdır. GCC ile p = 6'da (Tablo 6) G2'de `static` 11,8 s, `dynamic,1` ve `guided` 10,8 s sürdü: `static` büyük yıldızı başka bir yıldızla aynı thread'e verebilir. İyi bir dağıtım da en büyük yıldızın süresinin altına inemez; bu yıldız tek başına işin yaklaşık yarısıdır. G3'teki tek yıldızda dış döngü hızlanma sağlamaz (10,2 s). Bu sınır, Z4'te iç paralelliğin gerekçesidir. G1'de GCC ile `static` 2,87 s, diğerleri 2,51 s sürdü; Clang'da üçü de 2,2 s olduğundan bu fark schedule'a bağlanamaz. İ2'de yıldızlar n × T maliyetine göre büyükten küçüğe sıralanıp `dynamic,1` ile dağıtıldı (LPT). p = 6'da süre yine en büyük yıldızla sınırlı olduğundan LPT, `dynamic,1`'e göre belirgin bir kazanç sağlamadı (G2: 10,79 / 10,85 s).
+
+İ5'te son strateji dört `OMP_PLACES` / `OMP_PROC_BIND` ayarıyla (cores/threads × close/spread) p = 6 ve 12'de ölçüldü (`olcumler_ek.csv`); ayarlar arasındaki fark her girdide %4'ün altında kaldı. Ölçümler WSL2'de alındığından thread'lerin gerçek çekirdeklere yerleşimini Hyper-V belirler. Makinede P/E ayrımı olmadığı için README'deki static/dynamic yorumu burada geçerli değildir.
+
 ### Z4: son strateji
 
 Son strateji iç içe görev yapısıdır (`z4_task`): her yıldız bir task olur ve yıldızın periyot döngüsü `taskloop` ile bloklara bölünür. Böylece G1'de yıldızlar, G3'te tek yıldızın periyot blokları, G2'de ikisi birlikte thread'lere dağılır. Blok sayısı sabit `grainsize` yerine takım boyunun 8 katıdır (`num_tasks`): libgomp, takımdaki ve üretilecek task sayısının toplamı takım boyunun 64 katını aşınca blokları üreten thread'de sırayla çalıştırır; sabit `grainsize(64)` G3'te periyot döngüsünü fiilen seri bırakıyordu. Yalnız iç paralellik bulunan G3'te detrend'in seri payı, kayan medyanın yıldız task'ı içinde `taskloop` ile paralelleştirilmesiyle azaltılmıştır.
@@ -203,11 +209,11 @@ Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `clo
 
 | Sürüm | S/N 5–10 | S/N 10–15 | S/N 15–25 | Tümü | Yanlış alarm | Süre (s), p = P_fiz |
 |---|---|---|---|---|---|---|
-| Seri referans | | | | | | — |
-| Paralel (son strateji) | | | | | | |
-| Paralel + `--onbin 10` (İ3) | | | | | | |
+| Seri referans | 12/27 | 31/36 | 52/61 | 95/124 (0,766) | 1/70 | — |
+| Paralel (son strateji) | 12/27 | 31/36 | 52/61 | 95/124 (0,766) | 1/70 | 51,756 |
+| Paralel + `--onbin 10` (İ3) | 12/27 | 31/36 | 52/61 | 95/124 (0,766) | 1/70 | 23,230 |
 
-[Paralel sürümün seri sürümle aynı adayları verip vermediği; `--onbin` kullanıldıysa geri bulmadaki değişim.]
+Paralel sürüm (son strateji) D kümesindeki 240 yıldızın hepsinde seri referansla uyumludur (`dogru = 1`) ve değerlendirme tablosu seriyle birebir aynıdır: geri bulma 0,766, yanlış alarm 1/70. Kaçırılan 29 sinyalin 15'i en düşük S/N aralığındadır (5–10); leke aktivitesi altındaki gezegenlerde (`aktif_gezegen`) geri bulma yalnız 9/23'tür. `--onbin 10`, 2 dakikalık eğrileri 10 dakikalık kutulara indirerek süreyi 51,8 s'den 23,2 s'ye, yani %55 kısalttı. Bu adım hesabı değiştirir: 240 yıldızın 126'sında bulunan periyot değişti, 22'sinde %1'den fazla. Bu değişiklikler bulunan gezegenleri etkilemedi: aynı 95 gezegen bulundu, yanlış alarm ve değerlendirme tablosunun tamamı değişmedi. README'nin istediği gibi referans karşılaştırması `--onbin` olmadan yapıldı.
 
 ## 6. Gerçek veri sonucu
 
@@ -215,13 +221,15 @@ Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `clo
 
 | Alan | Sentetik prova | Gerçek sektör |
 |---|---|---|
-| Grup / sektör | | 06 / 61 |
-| Dilimdeki TIC sayısı / indirilen / atlanan | | — |
-| Toplam nokta sayısı | | 11.194.313 |
-| Süre (s), p = P_fiz | | 107,939 |
-| Güçlü aday sayısı | | 95 |
-| Bilinen TOI geri bulma (bulunan / dilimdeki) | | 26 / 29 |
-| `yanlis_pozitif_adayi` / `incelenecek` | | 58 / 16 |
+| Grup / sektör | 06 / sentetik (`--grup 06 --toplam 17`) | 06 / 61 |
+| Dilimdeki TIC sayısı / indirilen / atlanan | 100 / 100 / 0 ¹ | — |
+| Toplam nokta sayısı | 1.738.274 | 11.194.313 |
+| Süre (s), p = P_fiz | 29,748 | 107,939 |
+| Güçlü aday sayısı | 59 | 95 |
+| Bilinen TOI geri bulma (bulunan / dilimdeki) | 39 / 45 | 26 / 29 |
+| `yanlis_pozitif_adayi` / `incelenecek` | 8 / 14 | 58 / 16 |
+
+¹ Prova `sentetik_uret.py` ile üretildi; indirme yapılmadı.
 
 Dilimdeki 718 yıldızın 95'i güçlü aday ölçütünü (SDE ≥ 7, S/N ≥ 7, en az 2 geçiş) sağladı. Bunların 21'i bilinen bir TOI'nin periyoduyla ya da harmoniğiyle eşleşti. 58'i en az bir yanlış pozitif bayrağı taşıdığı için ayrıldı; en sık görülenler `ikincil` (34) ve `derin` (25), bir aday birden çok bayrak taşıyabilir. Kalan 16 aday inceleme formuna gitti. Periyodu 0,5–13 g olan 29 TOI'nin 26'sı bulundu. Kaçan üçünde (TOI 6702.01, 788.01, 4403.01) en güçlü tepe başka bir periyotta çıktı ve güçlü aday eşiğinin altında kaldı (SDE 4,3–7,4; S/N ≤ 6,4). `ortak_periyot` bayrağı yalnız kendi dilimimizden hesaplandı; sınıf kataloğunda sayılar değişebilir.
 
