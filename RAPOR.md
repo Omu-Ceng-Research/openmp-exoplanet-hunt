@@ -217,13 +217,15 @@ Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `clo
 
 | Alan | Sentetik prova | Gerçek sektör |
 |---|---|---|
-| Grup / sektör | | |
+| Grup / sektör | | 06 / 61 |
 | Dilimdeki TIC sayısı / indirilen / atlanan | | — |
-| Toplam nokta sayısı | | |
-| Süre (s), p = P_fiz | | |
-| Güçlü aday sayısı | | |
-| Bilinen TOI geri bulma (bulunan / dilimdeki) | | |
-| `yanlis_pozitif_adayi` / `incelenecek` | | |
+| Toplam nokta sayısı | | 11.194.313 |
+| Süre (s), p = P_fiz | | 107,939 |
+| Güçlü aday sayısı | | 95 |
+| Bilinen TOI geri bulma (bulunan / dilimdeki) | | 26 / 29 |
+| `yanlis_pozitif_adayi` / `incelenecek` | | 58 / 16 |
+
+Dilimdeki 718 yıldızın 95'i güçlü aday ölçütünü (SDE ≥ 7, S/N ≥ 7, en az 2 geçiş) sağladı. Bunların 21'i bilinen bir TOI'nin periyoduyla ya da harmoniğiyle eşleşti. 58'i en az bir yanlış pozitif bayrağı taşıdığı için ayrıldı; en sık görülenler `ikincil` (34) ve `derin` (25), bir aday birden çok bayrak taşıyabilir. Kalan 16 aday inceleme formuna gitti. Periyodu 0,5–13 g olan 29 TOI'nin 26'sı bulundu. Kaçan üçünde (TOI 6702.01, 788.01, 4403.01) en güçlü tepe başka bir periyotta çıktı ve güçlü aday eşiğinin altında kaldı (SDE 4,3–7,4; S/N ≤ 6,4). `ortak_periyot` bayrağı yalnız kendi dilimimizden hesaplandı; sınıf kataloğunda sayılar değişebilir.
 
 **Tablo 9. İnceleme formları özeti**
 
