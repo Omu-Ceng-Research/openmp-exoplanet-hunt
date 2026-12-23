@@ -21,6 +21,20 @@ Yıldız döngüsü `parallel for` ile paralelleştirildi. Her yıldız seri yol
 
 İ5'te son strateji dört `OMP_PLACES` / `OMP_PROC_BIND` ayarıyla (cores/threads × close/spread) p = 6 ve 12'de ölçüldü (`olcumler_ek.csv`); ayarlar arasındaki fark her girdide %4'ün altında kaldı. Ölçümler WSL2'de alındığından thread'lerin gerçek çekirdeklere yerleşimini Hyper-V belirler. Makinede P/E ayrımı olmadığı için README'deki static/dynamic yorumu burada geçerli değildir.
 
+### Z2 ve Z3: İç döngü ve indirgeme
+
+Yıldızlar `isle_ic` ile sırayla işlenir; her yıldızın periyot döngüsü `yildiz_ara_ic` içinde `#pragma omp for schedule(dynamic, IC_CHUNK)` ile paralelleştirilir. Katlama ve önek toplamı için kullanılan `S`, `C` ve (İ1 açıksa) kutu indeksi `B` tamponları paralel bölge içinde thread başına bir kez ayrılır; böylece veri yarışı ve false sharing önlenir. Periyot uzadıkça kutu sayısı `nb` büyüdüğü için iterasyon yükü eşit değildir; yerel ölçümlerde (p = 8) `static` (G1: 9,89 s, G3: 5,47 s) ve `guided` (G1: 9,64 s, G3: 5,47 s) ağır ilk periyotlar nedeniyle geride kalırken `IC_CHUNK = 32` (G1: 5,25 s, G3: 5,33 s) zamanlama yükü ile kuyruk dengesizliği arasında en iyi dengeyi sağladığı için seçilmiştir.
+
+Spektrum düzeltme aşamasında her 16 frekansta bir medyan hesabı (`spektrum_medyan_q`) ve doğrusal ara değerleme (`spektrum_duzelt_k`) ayrı `omp for` döngülerine bölünerek araya örtük bariyer konmuş; her thread kendi medyan tamponunu kullanmıştır. İşlem sırası seri kodla aynı tutulduğu için FMA kaynaklı yuvarlama farkları oluşmamış ve `--spektrum` çıktısı seri sürümle bit düzeyinde aynı kalmıştır.
+
+SDE hesabı için gereken toplamlar `reduction(+:top, top2)` ile alınır. En iyi periyodun (`argmax`) seçiminde seri koddaki "eşitlikte küçük `k` kazanır" kuralını korumak amacıyla `ArgMax` yapısı ve `#pragma omp declare reduction(argmax_kucuk:...)` tanımlanmıştır. En iyi periyotta son BLS çağrısı ve aday özelliklerinin hesabı (`yildiz_bitir`) ise `#pragma omp masked` bloğunda yalnızca tek thread tarafından yapılır.
+
+### İ4: `detrend` paralelleştirmesi ve Karp–Flatt analizi
+
+Yalnız iç paralelliğin uygulandığı G3-uzun (54.949 nokta) gibi tek uzun yıldızlarda, kayan medyan (`detrend`) döngüsünün seri kalması Amdahl yasası gereği hızlanmayı sınırlar. Seri sürümde pencere sınırlarını kaydıran `(lo, hi)` işaretçileri ve geçerli noktaları sıkıştıran `m++` sayacı döngüyü sıralı hale getirdiği için `detrend_paralel` iki faza ayrılmıştır: ilk fazda `#pragma omp parallel for schedule(static)` ile noktalar ardışık bloklara bölünür; her thread kendi bloğunda monoton artan yerel `(lo, hi)` sınırlarını ve kendi yerel `quickselect` tamponunu kullanarak `ham_x[i]` değerini hesaplar. İkinci fazda sonlu değerler seri sırayla `tt` ve `x` dizilerine sıkıştırılır, ardından MAD eşiğiyle parlama kırpma ve ortalama sıfırlama uygulanır. Böylece `YONTEM=ic_detrend` çıktısı `seri_yol` ile bit düzeyinde aynı kalır.
+
+Yerel ölçümlerde (G3-uzun, `T_seri = 20,889 s`) yalnızca iç döngü paralelleştirildiğinde (`ic`) p = 4'te deneysel seri pay `e = 0,049` (5,996 s) iken `detrend_paralel` eklendiğinde (`ic_detrend`) `e = 0,014`'e (5,434 s) gerilemiş; p = 8'de ise `e = 0,149` (5,335 s) değerinden `0,115`'e (4,720 s) düşmüştür. Sunucu ölçümlerindeki (Tablo 5) `T_seri` tabanlı GCC 13.3 ve Clang 18.1 sonuçlarında da paralel `detrend` her iki derleyicide ve tüm `p` değerlerinde deneysel seri payı azaltmıştır (ör. `P_fiz = 6` için GCC: `0,117 → 0,086`; Clang: `0,084 → 0,056`).
+
 ### Z4: son strateji
 
 Son strateji iç içe görev yapısıdır (`z4_task`): her yıldız bir task olur ve yıldızın periyot döngüsü `taskloop` ile bloklara bölünür. Böylece G1'de yıldızlar, G3'te tek yıldızın periyot blokları, G2'de ikisi birlikte thread'lere dağılır. Blok sayısı sabit `grainsize` yerine takım boyunun 8 katıdır (`num_tasks`): libgomp, takımdaki ve üretilecek task sayısının toplamı takım boyunun 64 katını aşınca blokları üreten thread'de sırayla çalıştırır; sabit `grainsize(64)` G3'te periyot döngüsünü fiilen seri bırakıyordu. Yalnız iç paralellik bulunan G3'te detrend'in seri payı, kayan medyanın yıldız task'ı içinde `taskloop` ile paralelleştirilmesiyle azaltılmıştır.
