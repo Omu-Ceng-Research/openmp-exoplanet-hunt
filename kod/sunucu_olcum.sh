@@ -1,8 +1,14 @@
 #!/bin/bash
 # Sunucuda alınacak tüm ölçümler. İş kuyruğuna TEK İŞ olarak gönderilir (ya da doğrudan):
 #
-#   cd kod && bash sunucu_olcum.sh              (gcc: tüm adımlar)
-#   cd kod && CC=clang bash sunucu_olcum.sh     (clang: yalnız tablo ölçümleri, olcumler_clang.csv)
+#   cd kod && bash sunucu_olcum.sh
+#
+# Önce gcc ile tüm adımlar, ardından (kuruluysa) clang ile tablo ölçümleri alınır.
+# Tek derleyici için: CC=gcc bash sunucu_olcum.sh  ya da  CC=clang bash sunucu_olcum.sh
+#
+# Gerekenler:
+#   - Depo "git clone" ile alınmalı (ZIP olmaz: İ1 öncesi sürüm git geçmişinden derlenir).
+#   - grup09.lcb ve toi.csv kod/ klasöründe olmalı; başka yerdeyse: VERI=/klasör bash sunucu_olcum.sh
 #
 # Yarıda kesilirse aynı komutla yeniden çalıştırılır: olcumler.csv'de zaten bulunan
 # (yöntem, girdi, p) ölçümleri ve biten adımlar atlanır.
@@ -13,9 +19,11 @@
 #   3. p = P_fiz: tüm stratejiler, G1-G3     -> sonuc/olcumler.csv            (Tablo 3, 4, 6)
 #   4. gerçek dilim grup09.lcb (varsa, 1 kez) -> sonuc/adaylar_grup09_s61.csv  (Tablo 8)
 #   5. diğer p değerleri, Tablo 2 stratejileri                                (Tablo 2, 5)
-#   6. D kümesi ve sınıf provası süreleri                                     (Tablo 7, 8)
+#   6. D kümesi ve sınıf provası süreleri (seri referansla karşılaştırılır)   (Tablo 7, 8)
+#      --onbin 10 sonucu değiştirdiği için referanssızdır -> sonuc/onbin_olcumler.csv
 #   7. İ5 (i5_olcum.sh)                      -> sonuc/i5_*.{txt,csv}
 #   8. özet tablo                            -> sonuc/hizlanma_tablosu.txt
+#   Vektörleştirme raporu (İ1)               -> sonuc/i1_vec.txt
 #   (clang ile: 4, 6 ve 7. adımlar atlanır; dosyalar _clang ekiyle yazılır)
 #
 # Stratejiler (yöntem adı = bench.h "yontem" sütunu):
@@ -32,13 +40,17 @@
 # Ortam değişkenleriyle değiştirilebilir:
 #   P_FIZ, P_MANT  thread sayıları (verilmezse lscpu/nproc ile bulunur)
 #   GIRDILER       varsayılan "G1-ffi G2-karisik G3-uzun"
-#   CC             varsayılan gcc
+#   CC             verilirse yalnız o derleyici (varsayılan: gcc, sonra clang)
+#   VERI           grup09.lcb ve toi.csv'nin klasörü (varsayılan: kod/)
+#   VERISIZ=1      gerçek veri olmadan da çalış (4. adım atlanır)
 #   SONUC          çıktı klasörü (varsayılan ../sonuc)
 #   ATLA_I5=1      İ5 adımını atla
 set -uo pipefail
 cd "$(dirname "$0")"
 
+TEK_DERLEYICI=${CC:-}          # boşsa gcc bittikten sonra clang da çalıştırılır
 CC=${CC:-gcc}
+VERI=${VERI:-.}
 GIRDILER=${GIRDILER:-"G1-ffi G2-karisik G3-uzun"}
 SONUC=${SONUC:-../sonuc}
 mkdir -p "$SONUC"
@@ -55,6 +67,18 @@ export OMP_PLACES=cores OMP_PROC_BIND=close
 export BENCH_CSV=$CSV
 
 adim() { echo; echo "=== $(date '+%H:%M:%S')  $*"; }
+
+# ------------------------------------------------------------------ ön denetim (ölçüme başlamadan)
+SIMDSIZ=4110577                # İ1 öncesi sürüm (Tablo 6)
+if ! git cat-file -e "$SIMDSIZ:kod/bls_paralel.c" 2>/dev/null; then
+    echo "HATA: $SIMDSIZ commit'i yok. Depo ZIP ya da --depth ile değil, tam 'git clone' ile alınmalı."; exit 1
+fi
+if [ "$CC" = gcc ] && [ "${VERISIZ:-0}" != 1 ]; then
+    for d in grup09.lcb toi.csv; do
+        [ -f "$VERI/$d" ] || { echo "HATA: $d bulunamadı (aranan klasör: $(cd "$VERI" 2>/dev/null && pwd || echo "$VERI"))."
+            echo "      Dosyayı kod/ klasörüne koyun ya da VERI=/klasör verin. Gerçek veri olmadan: VERISIZ=1"; exit 1; }
+    done
+fi
 
 # ------------------------------------------------------------------ 1. ortam (Tablo 1)
 if command -v lscpu >/dev/null; then
@@ -82,7 +106,7 @@ adim "ortam bilgisi  (P_fiz=$P_FIZ, P_mant=$P_MANT, p: $P_LISTE)"
     echo; echo "--- derleyiciler"
     $CC --version | head -1
     command -v clang >/dev/null && clang --version | head -1
-} > "$SONUC/ortam.txt"
+} > "$SONUC/ortam$EK.txt"
 
 # ------------------------------------------------------------------ hazırlık
 adim "veri, seri referanslar, derleme"
@@ -98,7 +122,18 @@ derle() {   # $1 = yöntem adı, $2 = kaynak dosya
 for ad in dis_static dis_dinamik dis_guided dis_lpt ic ic_seridetrend taskloop taskloop_onbin10; do
     derle $ad bls_paralel.c
 done
-git show 4110577:kod/bls_paralel.c > "$IKILI/simdsiz.c" && derle taskloop_simdsiz "$IKILI/simdsiz.c"
+git show "$SIMDSIZ:kod/bls_paralel.c" > "$IKILI/simdsiz.c" || exit 1
+derle taskloop_simdsiz "$IKILI/simdsiz.c"
+
+# İ1: vektörleştirme raporu, yalnız bls_periyot() satırları
+if $CC --version | grep -qi clang; then VEC="-Rpass=loop-vectorize -Rpass-missed=loop-vectorize"
+else VEC="-fopt-info-vec-optimized-missed"; fi
+ILK=$(grep -n '^static double bls_periyot' bls_paralel.c | cut -d: -f1)
+SON=$(grep -n '^static void ozellikler' bls_paralel.c | cut -d: -f1)
+# shellcheck disable=SC2086
+$CC -O3 -march=native -fopenmp $VEC -I../ortak -c -o "$IKILI/vec.o" bls_paralel.c 2>&1 \
+    | awk -F: -v a="$ILK" -v b="$SON" '$1 == "bls_paralel.c" && $2 >= a && $2 < b && /vectorized|vectorize loop/' \
+    | sort -u | sort -s -t: -k2,2n > "$SONUC/i1_vec$EK.txt"
 
 # ------------------------------------------------------------------ ölçüm yardımcıları
 var_mi() {  # $1 = yöntem, $2 = girdi dosyası, $3 = p  -> CSV'de varsa 0
@@ -107,7 +142,7 @@ var_mi() {  # $1 = yöntem, $2 = girdi dosyası, $3 = p  -> CSV'de varsa 0
 olc() {     # $1 = yöntem, $2 = girdi adı (uzantısız), $3 = p, $4... = ek seçenekler
     local ad=$1 g=$2 p=$3; shift 3
     var_mi "$ad" "$g.lcb" "$p" && return
-    local ref=(); [ -f "${g}_seri.csv" ] && ref=(--ref "${g}_seri.csv")
+    local ref=(); [ -z "${REFSIZ:-}" ] && [ -f "${g}_seri.csv" ] && ref=(--ref "${g}_seri.csv")
     local ortam=(); case $ad in
         dis_static) ortam=(OMP_SCHEDULE=static) ;;
         dis_guided) ortam=(OMP_SCHEDULE=guided) ;;
@@ -143,17 +178,17 @@ for g in $GIRDILER; do
 done
 
 # ------------------------------------------------------------------ 4. gerçek dilim (bir kez)
-if [ "$CC" = gcc ] && [ -f grup09.lcb ] && [ ! -f "$SONUC/adaylar_grup09_s61.csv" ]; then
+if [ "$CC" = gcc ] && [ -f "$VERI/grup09.lcb" ] && [ ! -f "$SONUC/adaylar_grup09_s61.csv" ]; then
     adim "gerçek dilim grup09.lcb (son strateji, p = P_fiz, bir kez)"
-    python3 lcb.py grup09.lcb | tee "$SONUC/dilim_ozet.txt"
-    OMP_NUM_THREADS=$P_FIZ "$IKILI/taskloop" -i grup09.lcb -o "$SONUC/adaylar_grup09_s61.csv" 2>&1 \
+    python3 lcb.py "$VERI/grup09.lcb" | tee "$SONUC/dilim_ozet.txt"
+    OMP_NUM_THREADS=$P_FIZ "$IKILI/taskloop" -i "$VERI/grup09.lcb" -o "$SONUC/adaylar_grup09_s61.csv" 2>&1 \
         | tee -a "$SONUC/dilim_ozet.txt"
-    if [ -f toi.csv ]; then
-        python3 katalog_birlestir.py "$SONUC/adaylar_grup09_s61.csv" --toi toi.csv -o katalog_grup09.csv \
+    if [ -f "$VERI/toi.csv" ]; then
+        python3 katalog_birlestir.py "$SONUC/adaylar_grup09_s61.csv" --toi "$VERI/toi.csv" -o katalog_grup09.csv \
             | tee -a "$SONUC/dilim_ozet.txt"
     fi
-elif [ ! -f grup09.lcb ]; then
-    adim "gerçek dilim ATLANDI: kod/grup09.lcb yok (Drive'dan indirilip kod/ klasörüne konmalı)"
+elif [ "$CC" = gcc ] && [ ! -f "$VERI/grup09.lcb" ]; then
+    adim "gerçek dilim ATLANDI: grup09.lcb yok (VERISIZ=1)"
 fi
 
 # ------------------------------------------------------------------ 5. diğer p değerleri
@@ -172,11 +207,23 @@ for p in $P_LISTE; do olc ic_seridetrend G3-uzun $p --ic --seri-detrend; done
 # ------------------------------------------------------------------ 6. D kümesi ve prova
 if [ "$CC" = gcc ]; then   # tek seferlik: yalnız gcc ile
     adim "D kümesi ve sınıf provası (son strateji, p = P_fiz)"
-    olc taskloop D-dogrulama $P_FIZ
-    olc taskloop_onbin10 D-dogrulama $P_FIZ --onbin 10
     [ -f prova_grup09.lcb ] || python3 sentetik_uret.py --yildiz 1700 --grup 09 --toplam 17 -o prova_grup09.lcb \
         --gercek prova_grup09_gercek.csv --toi prova_toi.csv
-    olc taskloop prova_grup09 $P_FIZ
+    # Seri referanslar (ölçüm değildir; dogru sütunu gerçekten denetlensin diye bir kez üretilir)
+    PIDLER=()
+    for g in D-dogrulama prova_grup09; do
+        [ -f "${g}_seri.csv" ] && continue
+        env -u OMP_PLACES -u OMP_PROC_BIND ./bls_seri -i "$g.lcb" -o "${g}_seri.csv" 2>/dev/null &
+        PIDLER+=($!)
+    done
+    [ ${#PIDLER[@]} -gt 0 ] && wait "${PIDLER[@]}"
+    for g in D-dogrulama prova_grup09; do
+        if [ -f "${g}_seri.csv" ]; then olc taskloop $g $P_FIZ
+        else echo "  HATA: ${g}_seri.csv üretilemedi, $g ölçülmedi"; fi
+    done
+    # --onbin sonucu değiştirir, referansla karşılaştırılamaz: ayrı dosyaya yazılır
+    ( CSV=$SONUC/onbin_olcumler.csv; export BENCH_CSV=$CSV; REFSIZ=1
+      olc taskloop_onbin10 D-dogrulama $P_FIZ --onbin 10 )
 fi
 
 # ------------------------------------------------------------------ 7. İ5
@@ -190,4 +237,13 @@ fi
 adim "özet: $SONUC/hizlanma_tablosu$EK.txt"
 python3 degerlendir.py --olcum "$CSV" > "$SONUC/hizlanma_tablosu$EK.txt"
 echo "dogru=0 olan ölçüm sayısı: $(awk -F, 'NR > 1 && $11 == 0' "$CSV" | wc -l)"
-adim "bitti"
+adim "bitti ($CC)"
+
+# ------------------------------------------------------------------ 9. clang
+if [ -z "$TEK_DERLEYICI" ]; then
+    if echo 'int main(void){return 0;}' | clang -fopenmp -x c -o "$IKILI/deneme" - 2>/dev/null; then
+        CC=clang SONUC="$SONUC" P_FIZ=$P_FIZ P_MANT=$P_MANT GIRDILER="$GIRDILER" bash "$(basename "$0")"
+    else
+        adim "clang ATLANDI: kurulu değil ya da OpenMP desteği (libomp) yok"
+    fi
+fi
