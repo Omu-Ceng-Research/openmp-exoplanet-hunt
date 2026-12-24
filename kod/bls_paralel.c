@@ -52,6 +52,7 @@ typedef struct {
     double onbin_gun;           /* 0: önceden binleme yok */
     double qmax;                /* en büyük süre / periyot oranı */
     int seri_detrend;           /* 1: İ4 öncesi seri detrend (Tablo 5 karşılaştırması) */
+    int gorev;                  /* Z4: >0 ise iç döngüler bu kadar göreve bölünür (taskloop) */
     int nsure;
     int kutu_sure[MAX_SURE];    /* süreler, kutu sayısı olarak */
 } Ayar;
@@ -138,14 +139,34 @@ static int ust_sinir(const double *t, int n, double d)
     return lo;
 }
 
+/* Z4 görevi: v[bas..son-1] noktalarının kayan medyanla normalize edilmesi. */
+static void detrend_blok(const Yildiz *y, double W, float *v, int bas, int son)
+{
+    int n = y->n;
+    float *tmp = malloc((size_t)n * sizeof(float));
+    for (int i = bas; i < son; i++) {
+        int lo = alt_sinir(y->t, n, y->t[i] - 0.5 * W);
+        int hi = ust_sinir(y->t, n, y->t[i] + 0.5 * W);
+        int w = hi - lo;
+        memcpy(tmp, y->f + lo, (size_t)w * sizeof(float));
+        v[i] = y->f[i] / secim(tmp, w, w / 2) - 1.0f;
+    }
+    free(tmp);
+}
+
 /* Kayan medyanla normalize eder, parlamaları atar, ortalamayı sıfırlar.
  * Çıktı: tt[], x[] (en çok n eleman), dönüş: kalan nokta sayısı. */
-static int detrend(const Yildiz *y, double W, double *tt, float *x)
+static int detrend(const Yildiz *y, double W, double *tt, float *x, int gorev)
 {
     int n = y->n, m = 0;
     float *v = malloc((size_t)n * sizeof(float));
     /* TODO(OpenMP) [İ4]: her noktanın medyanı bağımsızdır. Sıkıştırma (m++) ve iki işaretçi
      * (lo, hi) döngüyü sıralı yapar: önce x[i]'yi paralel hesaplayıp sonra sıkıştırın. */
+    if (gorev) {
+        #pragma omp taskloop grainsize(1)
+        for (int g = 0; g < gorev; g++)
+            detrend_blok(y, W, v, (int)((long long)n * g / gorev), (int)((long long)n * (g + 1) / gorev));
+    } else
     #pragma omp parallel
     {
         float *tmp = malloc((size_t)n * sizeof(float));   /* thread'e özel medyan tamponu */
@@ -248,6 +269,16 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     memset(S, 0, (size_t)(nb + kmax + 1) * sizeof(double));
     memset(C, 0, (size_t)(nb + kmax + 1) * sizeof(double));
 
+#ifdef SIMDSIZ   /* İ1 öncesi katlama (Tablo 6 karşılaştırması, -DSIMDSIZ) */
+    for (int i = 0; i < m; i++) {
+        double u = (tt[i] - t_ref) * f;
+        u -= floor(u);
+        int b = (int)(u * nbf);
+        if (b >= nb) b = nb - 1;
+        S[b + 1] += x[i];
+        C[b + 1] += 1.0;
+    }
+#else
    /* Katlama iki döngüde yapılır.
      * (1) Faz ve kutu indeksi: her nokta bağımsızdır, simd ile vektörleşir.
      *     if yerine koşullu ifade kullanılır (min işlemi, dallanma yok).
@@ -276,6 +307,7 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
         }
         S[bo] = as; C[bo] = ac;
     }
+#endif
     /* Halka sarması için ilk kmax kutuyu sona kopyala, sonra önek toplamı al. */
     for (int b = 0; b < kmax; b++) { S[nb + 1 + b] = S[1 + b]; C[nb + 1 + b] = C[1 + b]; }
     for (int b = 1; b <= nb + kmax; b++) { S[b] += S[b - 1]; C[b] += C[b - 1]; }
@@ -286,10 +318,12 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     for (int d = 0; d < a->nsure; d++) {
         int k = a->kutu_sure[d];
         if (k > a->qmax * nb) break;
+        int jlo = 0, jhi = nb - 1;
+#ifndef SIMDSIZ
          /* (a) simd geçişi: döngü başındaki en'i geçebilen j'lerin aralığını bul (dalsız).
          * en döngü boyunca yalnızca artar; bu yüzden başlangıçtaki en'i geçemeyen j
          * sonradan da geçemez. Karşılaştırma seri kodla aynı ifadedir (s*s > en*q). */
-        int jlo = nb, jhi = -1;
+        jlo = nb; jhi = -1;
         #pragma omp simd reduction(min:jlo) reduction(max:jhi)
         for (int j = 0; j < nb; j++) {
             double s = S[j + k] - S[j], r = C[j + k] - C[j];
@@ -298,6 +332,7 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
             jlo = aday && j < jlo ? j : jlo;
             jhi = aday && j > jhi ? j : jhi;
         }
+#endif
         /* (b) seri geçiş: orijinal döngü yalnızca [jlo, jhi] aralığında
          * (eşitlikte küçük j kuralı ve sonuç bit düzeyinde korunur). */
         for (int j = jlo; j <= jhi; j++) {
@@ -309,6 +344,21 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
         }
     }
     return en;
+}
+
+/* Z4 görevi: k = bas, bas+adim, ... periyotları, göreve özel tamponla. */
+static void periyot_blok(const double *tt, const float *x, int m, const Ayar *a, double fmin, double lnadim,
+                         int boy, double *sr, int nf, int bas, int adim)
+{
+    Tampon tb = { malloc((size_t)boy * sizeof(double)), malloc((size_t)boy * sizeof(double)),
+                  malloc((size_t)m * sizeof(int)) };
+    for (int b = bas * CHUNK_IC; b < nf; b += adim * CHUNK_IC)
+        for (int k = b; k < nf && k < b + CHUNK_IC; k++) {
+            double P = 1.0 / (fmin * exp(k * lnadim));
+            int j, d; double s, r;
+            sr[k] = sqrt(bls_periyot(tt, x, m, P, a, &tb, &j, &d, &s, &r));
+        }
+    free(tb.S); free(tb.C); free(tb.idx);
 }
 
 /* Bulunan en iyi (P, t0, süre) için aday özelliklerini hesaplar. */
@@ -352,7 +402,7 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     double *tt = malloc((size_t)y->n * sizeof(double));
     float *x = malloc((size_t)y->n * sizeof(float));
     int m = a->seri_detrend ? detrend_seri(y, a->detrend_gun, tt, x)
-                            : detrend(y, a->detrend_gun, tt, x);
+                            : detrend(y, a->detrend_gun, tt, x, a->gorev);
     if (a->onbin_gun > 0) m = onbin(tt, x, m, a->onbin_gun);
 
     memset(c, 0, sizeof *c);
@@ -369,6 +419,11 @@ static void yildiz_ara(const Yildiz *y, const Ayar *a, Aday *c)
     Tampon tb = { malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
                   malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
                   malloc((size_t)m * sizeof(int)) };
+    if (a->gorev) {
+        #pragma omp taskloop grainsize(1)
+        for (int g = 0; g < a->gorev; g++)
+            periyot_blok(tt, x, m, a, fmin, lnadim, nbmax + kmax + 2, sr, nf, g, a->gorev);
+    } else
     #pragma omp parallel 
     {
         Tampon tbt = { malloc((size_t)(nbmax + kmax + 2) * sizeof(double)),
@@ -585,10 +640,11 @@ int main(int argc, char **argv)
     }
     Is is = { y, m, &a, c, sira };
 
-    /* Varsayılan: Z4 (taskloop + iç içe paralellik). --dis: yalnız dış parallel for (Z1),
-     * iç paralel bölge tek thread ile çalışır. --ic: yalnız iç paralellik (Z2). */
+    /* Varsayılan: Z4 (tek takım + taskloop). --dis: yalnız dış parallel for (Z1), iç paralel
+     * bölge tek thread ile çalışır. --ic: yalnız iç paralellik (Z2). Hiçbirinde iç içe paralel
+     * bölge açılmaz: toplam thread sayısı her zaman p'dir. */
     void (*isle)(void *) = dis ? hepsini_isle : ic ? hepsini_isle_ic : hepsini_isle_taskloop;
-    omp_set_max_active_levels(dis || ic ? 1 : 2);
+    omp_set_max_active_levels(1);
     /* İ5: dış döngü schedule(runtime) kullanır. OMP_SCHEDULE verilmemişse önceki davranış
      * (dynamic,1) korunur. */
     if (!getenv("OMP_SCHEDULE")) omp_set_schedule(omp_sched_dynamic, 1);
@@ -616,20 +672,22 @@ int main(int argc, char **argv)
 
 
 /* ------------------------------------------------------------------ taskloop stratejisi (Z4 Kazanan) */
+/* Tek takım, toplam p thread. Yıldızlar dynamic,1 ile dağıtılır; her yıldızın detrend ve periyot
+ * döngüsü taskloop ile görevlere bölünür. Yıldızı kalmayan thread döngü sonundaki bariyerde
+ * beklerken bu görevleri çalıştırır, böylece uzun yıldız paylaşılır. İç içe paralel bölge
+ * açılmaz (aşırı abonelik yok).
+ * Görev sayısı: yıldız başına en çok 8p. libgomp kuyrukta 64p'den çok görev varsa yenilerini
+ * hemen (seri) çalıştırdığı için aynı anda işlenen yıldızların toplamı 48p'de tutulur. */
 static void hepsini_isle_taskloop(void *arg)
 {
     Is *is = arg;
-    const int n_yildiz = is->m;
-    #pragma omp parallel
-    {
-        #pragma omp single
-        {
-            #pragma omp taskloop grainsize(1)
-             for (int k = 0; k < n_yildiz; k++) {
-                int i = is->sira ? is->sira[k] : k;    
-                yildiz_ara(&is->y[i], is->a, &is->c[i]);
-            }
-        }
+    Ayar a = *is->a;
+    int p = omp_get_max_threads(), es = is->m < p ? is->m : p;   /* es: aynı anda işlenen yıldız */
+    a.gorev = 48 * p / es < 8 * p ? 48 * p / es : 8 * p;
+    #pragma omp parallel for schedule(dynamic, 1)
+    for (int k = 0; k < is->m; k++) {
+        int i = is->sira ? is->sira[k] : k;
+        yildiz_ara(&is->y[i], &a, &is->c[i]);
     }
 }
 

@@ -7,7 +7,6 @@
 # Tek derleyici için: CC=gcc bash sunucu_olcum.sh  ya da  CC=clang bash sunucu_olcum.sh
 #
 # Gerekenler:
-#   - Depo "git clone" ile alınmalı (ZIP olmaz: İ1 öncesi sürüm git geçmişinden derlenir).
 #   - grup09.lcb ve toi.csv kod/ klasöründe olmalı; başka yerdeyse: VERI=/klasör bash sunucu_olcum.sh
 #
 # Yarıda kesilirse aynı komutla yeniden çalıştırılır: olcumler.csv'de zaten bulunan
@@ -33,7 +32,7 @@
 #   dis_guided        --dis, OMP_SCHEDULE=guided          (Tablo 6, yalnız P_fiz)
 #   dis_lpt           --dis --lpt                         (İ2, yalnız P_fiz)
 #   ic                --ic, chunk = CHUNK_IC (32)         (Z2)
-#   taskloop_simdsiz  İ1 öncesi sürüm (commit 4110577)    (Z4, yalnız P_fiz)
+#   taskloop_simdsiz  aynı strateji, -DSIMDSIZ            (Z4, İ1 öncesi, yalnız P_fiz)
 #   ic_seridetrend    --ic --seri-detrend, yalnız G3      (Tablo 5, İ4 öncesi)
 #   taskloop          son strateji (Z4 + İ1)
 #
@@ -69,10 +68,6 @@ export BENCH_CSV=$CSV
 adim() { echo; echo "=== $(date '+%H:%M:%S')  $*"; }
 
 # ------------------------------------------------------------------ ön denetim (ölçüme başlamadan)
-SIMDSIZ=4110577                # İ1 öncesi sürüm (Tablo 6)
-if ! git cat-file -e "$SIMDSIZ:kod/bls_paralel.c" 2>/dev/null; then
-    echo "HATA: $SIMDSIZ commit'i yok. Depo ZIP ya da --depth ile değil, tam 'git clone' ile alınmalı."; exit 1
-fi
 if [ "$CC" = gcc ] && [ "${VERISIZ:-0}" != 1 ]; then
     for d in grup09.lcb toi.csv; do
         [ -f "$VERI/$d" ] || { echo "HATA: $d bulunamadı (aranan klasör: $(cd "$VERI" 2>/dev/null && pwd || echo "$VERI"))."
@@ -116,14 +111,13 @@ for g in $GIRDILER; do [ -f "${g}_seri.csv" ] || ./bls_seri -i "$g.lcb" -o "${g}
 
 IKILI=$(mktemp -d)
 trap 'rm -rf "$IKILI"' EXIT
-derle() {   # $1 = yöntem adı, $2 = kaynak dosya
-    $CC -O3 -march=native -fopenmp -I../ortak -DYONTEM_ADI=\"$1\" -o "$IKILI/$1" "$2" -lm || exit 1
+derle() {   # $1 = yöntem adı, $2 = kaynak dosya, $3... = ek bayraklar
+    $CC -O3 -march=native -fopenmp -I../ortak -DYONTEM_ADI=\"$1\" "${@:3}" -o "$IKILI/$1" "$2" -lm || exit 1
 }
 for ad in dis_static dis_dinamik dis_guided dis_lpt ic ic_seridetrend taskloop taskloop_onbin10; do
     derle $ad bls_paralel.c
 done
-git show "$SIMDSIZ:kod/bls_paralel.c" > "$IKILI/simdsiz.c" || exit 1
-derle taskloop_simdsiz "$IKILI/simdsiz.c"
+derle taskloop_simdsiz bls_paralel.c -DSIMDSIZ
 
 # İ1: vektörleştirme raporu, yalnız bls_periyot() satırları
 if $CC --version | grep -qi clang; then VEC="-Rpass=loop-vectorize -Rpass-missed=loop-vectorize"
