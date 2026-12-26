@@ -141,10 +141,13 @@ Paralel sürümün D kümesi çıktısı seri referansla yıldız yıldız karş
 | 179305059 | 0,6198 | 4.033 | 7,82 | yok | Yıldız değişkenliği: geniş ve yuvarlak düşüş |
 | 379951339 | 11,9016 | 4.617 | 7,66 | yok | Aletsel: anlar veri kenarında ve boşlukta |
 | 286156790 | 0,5812 | 6.961 | 7,63 | yok | Yıldız değişkenliği: 4,7 saatlik sürekli dalga |
-| 452895993 | 1,6691 | 7.392 | 7,36 | yok | |
+| 452895993 | 1,6691 | 7.392 | 7,36 | yok | Örten çift: net geçişler, gezegen için fazla büyük |
 | 382437417 | 11,8161 | 22.563 | 7,35 | yok | Aletsel: anlar veri kenarında ve boşlukta |
-| 350654712 | 1,0705 | 194 | 7,34 | yok | |
+| 350654712 | 1,0705 | 194 | 7,34 | yok | Belirsiz: çok sığ sinyal |
 | 261261490 | 3,5395 | 936 | 7,06 | yok | Gezegen adayı: 6 benzer geçiş, ikincil tutulma yok; ExoFOP'ta CTOI olarak kayıtlı |
+| 1604040 | TBD | TBD | TBD | [x] | Aletsel: anlar veri kenarında ve boşlukta |
+| 150437899 | TBD | TBD | TBD | [x] | Yıldız değişkenliği: 2,4 saatlik sürekli dalga |
+| 443891444 | TBD | TBD | TBD | [x] | Yıldız değişkenliği: 4,8 saatlik sürekli dalga |
 
 Dilimdeki 15 aday formla incelenmiştir (`inceleme/`). En dikkat çekici aday TIC 261261490'dır: altı geçişin derinlikleri benzerdir ve ikincil tutulma görülmemektedir. Aday yeni değildir; ExoFOP'ta çok yakın bir periyotla CTOI olarak kayıtlıdır. Programın bu adayı listeden bağımsız olarak bulması yöntemi desteklemektedir. TIC 272086869, V biçimi ve faz 0,555 civarındaki ikinci düşüş nedeniyle örten çift olarak değerlendirilmiştir. Diğer adayların çoğunda sinyal, yıldız değişkenliğinden ya da veri kenarlarından kaynaklanmaktadır.
 
