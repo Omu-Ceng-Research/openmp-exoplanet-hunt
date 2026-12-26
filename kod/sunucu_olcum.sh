@@ -17,6 +17,7 @@
 #   2. seri ölçüm, G1-G3 (her biri bir kez)  -> sonuc/olcumler.csv            (Tablo 2)
 #   3. p = P_fiz: tüm stratejiler, G1-G3     -> sonuc/olcumler.csv            (Tablo 3, 4, 6)
 #   4. gerçek dilim grup09.lcb (varsa, 1 kez) -> sonuc/adaylar_grup09_s61.csv  (Tablo 8)
+#      (bu dosya depoda zaten varsa -> sonuc/adaylar_grup09_s61_sunucu.csv, süre: dilim_ozet.txt)
 #   5. diğer p değerleri, Tablo 2 stratejileri                                (Tablo 2, 5)
 #   6. D kümesi ve sınıf provası süreleri (seri referansla karşılaştırılır)   (Tablo 7, 8)
 #      --onbin 10 sonucu değiştirdiği için referanssızdır -> sonuc/onbin_olcumler.csv
@@ -172,13 +173,16 @@ for g in $GIRDILER; do
 done
 
 # ------------------------------------------------------------------ 4. gerçek dilim (bir kez)
-if [ "$CC" = gcc ] && [ -f "$VERI/grup09.lcb" ] && [ ! -f "$SONUC/adaylar_grup09_s61.csv" ]; then
+# Depodaki dilim çıktısının üstüne yazılmaz: varsa sunucu çıktısı ayrı dosyaya yazılır ve onunla karşılaştırılır.
+if [ "$CC" = gcc ] && [ -f "$VERI/grup09.lcb" ] && ! grep -qs "süre:" "$SONUC/dilim_ozet.txt"; then
+    DILIM=$SONUC/adaylar_grup09_s61.csv; DREF=()
+    [ -f "$DILIM" ] && { DREF=(--ref "$DILIM"); DILIM=$SONUC/adaylar_grup09_s61_sunucu.csv; }
     adim "gerçek dilim grup09.lcb (son strateji, p = P_fiz, bir kez)"
     python3 lcb.py "$VERI/grup09.lcb" | tee "$SONUC/dilim_ozet.txt"
-    OMP_NUM_THREADS=$P_FIZ "$IKILI/taskloop" -i "$VERI/grup09.lcb" -o "$SONUC/adaylar_grup09_s61.csv" 2>&1 \
+    OMP_NUM_THREADS=$P_FIZ "$IKILI/taskloop" -i "$VERI/grup09.lcb" -o "$DILIM" ${DREF[@]+"${DREF[@]}"} 2>&1 \
         | tee -a "$SONUC/dilim_ozet.txt"
     if [ -f "$VERI/toi.csv" ]; then
-        python3 katalog_birlestir.py "$SONUC/adaylar_grup09_s61.csv" --toi "$VERI/toi.csv" -o katalog_grup09.csv \
+        python3 katalog_birlestir.py "$DILIM" --toi "$VERI/toi.csv" -o katalog_grup09.csv \
             | tee -a "$SONUC/dilim_ozet.txt"
     fi
 elif [ "$CC" = gcc ] && [ ! -f "$VERI/grup09.lcb" ]; then
