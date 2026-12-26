@@ -130,8 +130,21 @@ Paralel sürümün D kümesi çıktısı seri referansla yıldız yıldız karş
 
 | TIC | Periyot (g) | Derinlik (ppm) | SDE | Bayraklar | Grubun kararı |
 |---|---|---|---|---|---|
-| | | | | | |
-| | | | | | |
+| 173322970 | 12,0291 | 15.142 | 9,62 | yok | Aletsel: anlar veri kenarında ve boşlukta |
+| 279056282 | 0,5394 | 3.959 | 8,95 | yok | Yıldız değişkenliği: 2,6 saatlik sürekli dalga |
+| 150437899 | 0,5065 | 5.097 | 8,60 | yok | |
+| 272086869 | 3,9840 | 12.681 | 8,45 | yok | Örten çift: V biçimli, faz 0,555 civarında ikinci düşüş |
+| 443891444 | 0,5996 | 825 | 8,27 | yok | |
+| 182938696 | 0,6230 | 218 | 8,04 | yok | Yıldız değişkenliği: 50-60 dakikalık salınımlar |
+| 1604040 | 12,0147 | 5.333 | 7,89 | yok | |
+| 265137967 | 0,8248 | 487 | 7,85 | yok | Belirsiz: sığ ve geniş düşüş, yıldız değişkenliği dışlanamıyor |
+| 179305059 | 0,6198 | 4.033 | 7,82 | yok | Yıldız değişkenliği: geniş ve yuvarlak düşüş |
+| 379951339 | 11,9016 | 4.617 | 7,66 | yok | Aletsel: anlar veri kenarında ve boşlukta |
+| 286156790 | 0,5812 | 6.961 | 7,63 | yok | Yıldız değişkenliği: 4,7 saatlik sürekli dalga |
+| 452895993 | 1,6691 | 7.392 | 7,36 | yok | |
+| 382437417 | 11,8161 | 22.563 | 7,35 | yok | Aletsel: anlar veri kenarında ve boşlukta |
+| 350654712 | 1,0705 | 194 | 7,34 | yok | |
+| 261261490 | 3,5395 | 936 | 7,06 | yok | Gezegen adayı: 6 benzer geçiş, ikincil tutulma yok; ExoFOP'ta CTOI olarak kayıtlı |
 
 [Dilimde öne çıkan adaylar ve inceleme formlarındaki kararların gerekçesi.]
 
