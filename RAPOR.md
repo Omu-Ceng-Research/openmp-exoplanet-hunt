@@ -119,12 +119,12 @@ Paralel sürümün D kümesi çıktısı seri referansla yıldız yıldız karş
 | Alan | Sentetik prova | Gerçek sektör |
 |---|---|---|
 | Grup / sektör | 09 / sentetik | 09 / 61 |
-| Dilimdeki TIC sayısı / indirilen / atlanan | 100 / - / - | — |
-| Toplam nokta sayısı | 1.754.368 | |
+| Dilimdeki TIC sayısı / indirilen / atlanan | 100 / - / - | 718 / 718 / 0 |
+| Toplam nokta sayısı | 1.754.368 | 11.196.902 |
 | Süre (s), p = P_fiz | | |
-| Güçlü aday sayısı | 52 | |
-| Bilinen TOI geri bulma (bulunan / dilimdeki) | 29 / 36 | |
-| `yanlis_pozitif_adayi` / `incelenecek` | 8 / 18 | |
+| Güçlü aday sayısı | 52 | 71 |
+| Bilinen TOI geri bulma (bulunan / dilimdeki) | 29 / 36 | 19 / 24 |
+| `yanlis_pozitif_adayi` / `incelenecek` | 8 / 18 | 44 / 15 |
 
 **Tablo 9. İnceleme formları özeti**
 
@@ -173,7 +173,7 @@ katlama/tarama döngüsü değişiklikleri, İ2'deki LPT sıralaması ve `--lpt`
 - Elanur Demircioğlu: Claude (Claude Code). Z2, Z3 ve İ4 kodunda hata ayıklama, OpenMP
   kavramlarının açıklanması, git komutları.
 - Rasha Muhammed Ali: Claude. Z1 ve Z4 kodu, Z4 strateji karşılaştırma betikleri, hata ayıklama ve git komutları.
-- Elif Duru Eken: Claude (Claude Code). İ1'deki yazmaçta toplama ve aralıklı tarama fikirleri, İ2–İ5 kodunun ve ölçüm betiklerinin (`i5_olcum.sh`, `sunucu_olcum.sh`, `--ic` seçeneği) taslakları, hata ayıklama, İ1–İ3 rapor paragraflarının taslakları ve git komutları. Kodlar öğrenci tarafından incelenip uygulanmış; ölçüm ve doğruluk kontrolleri öğrenci tarafından yapılmıştır.
+- Elif Duru Eken: Claude (Claude Code). İ1'deki yazmaçta toplama ve aralıklı tarama fikirleri, İ2–İ5 kodunun ve ölçüm betiklerinin (`i5_olcum.sh`, `sunucu_olcum.sh`, `--ic` seçeneği) taslakları, hata ayıklama, İ1–İ3 rapor paragraflarının taslakları, inceleme formlarındaki yorumların taslakları ve git komutları. Kodlar öğrenci tarafından incelenip uygulanmış; ölçüm ve doğruluk kontrolleri öğrenci tarafından yapılmıştır.
 
 ## 10. Kaynaklar ve teşekkür
 
