@@ -161,3 +161,15 @@ katlama/tarama döngüsü değişiklikleri, İ2'deki LPT sıralaması ve `--lpt`
   kavramlarının açıklanması, git komutları.
 - Rasha Muhammed Ali: Claude. Z1 ve Z4 kodu, Z4 strateji karşılaştırma betikleri, hata ayıklama ve git komutları.
 - Elif Duru Eken: Claude (Claude Code). İ1'deki yazmaçta toplama ve aralıklı tarama fikirleri, İ2–İ5 kodunun ve ölçüm betiklerinin (`i5_olcum.sh`, `sunucu_olcum.sh`, `--ic` seçeneği) taslakları, hata ayıklama, İ1–İ3 rapor paragraflarının taslakları ve git komutları. Kodlar öğrenci tarafından incelenip uygulanmış; ölçüm ve doğruluk kontrolleri öğrenci tarafından yapılmıştır.
+
+## 10. Kaynaklar ve teşekkür
+
+**Veri.** Gerçek dilimde TESS sektör 61'in SPOC 2 dakikalık ışık eğrileri (MAST, doi:[10.17909/t9-nmc8-f686](https://doi.org/10.17909/t9-nmc8-f686)), aday karşılaştırmasında ExoFOP-TESS TOI listesi (7 Aralık 2026 tarihli kopya) kullanılmıştır.
+
+- G. Kovács, S. Zucker, T. Mazeh, "A box-fitting algorithm in the search for periodic transits," *Astronomy & Astrophysics*, 391, 369–377, 2002. doi:[10.1051/0004-6361:20020802](https://doi.org/10.1051/0004-6361:20020802)
+- G. R. Ricker vd., "Transiting Exoplanet Survey Satellite (TESS)," *Journal of Astronomical Telescopes, Instruments, and Systems*, 1(1), 014003, 2015. doi:[10.1117/1.JATIS.1.1.014003](https://doi.org/10.1117/1.JATIS.1.1.014003)
+- J. M. Jenkins vd., "The TESS science processing operations center," *Proc. SPIE* 9913, 99133E, 2016. doi:[10.1117/12.2233418](https://doi.org/10.1117/12.2233418)
+
+*This work includes data collected by the TESS mission. Funding for the TESS mission is provided by NASA's Science Mission Directorate.*
+
+*This research has made use of the Exoplanet Follow-up Observation Program (ExoFOP; doi:[10.26134/ExoFOP5](https://doi.org/10.26134/ExoFOP5)) website, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.*
