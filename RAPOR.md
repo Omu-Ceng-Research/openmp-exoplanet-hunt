@@ -161,8 +161,9 @@ Girdilerin darboğazları farklı olduğundan (G1'de çok sayıda kısa yıldız
 
 | Öğrenci (ad, no: ilk 2 ve son 3 hane, ör. 23\*\*\*490) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
 |---|---|---|
-| Rasha Muhammed Ali, 22\*\*\*010 | Z1, İ2, Z4 | |
-| Elanur Demircioğlu, 22\*\*\*354 | Z2, Z3, İ4, Z4 | Gerçek veri (grup09.lcb) indirme ve dilimin işlenmesi, Clang testi, inceleme formları (5 aday), Tablo 9, veri atıfları |
+| Rasha Ceylan, 22***010 | Z1, Z4 | Repo yönetimi, Z4 taskloop+OMP_MAX, LPT implementasyonu, binding testleri, rapor tabloları, PR yönetimi |
+| Elanur Demircioğlu, 22***354 | Z2, Z3, İ4, Z4 (Rasha ile birlikte) | İç paralellik, reduction, detrend paralellik, gerçek veri indirme/katalog, inceleme formları |
+| Duru Eken, 23***491 | İ1 (SIMD), İ5 (Binding), Ölçüm altyapısı | SIMD vektörleştirme, binding testleri, ölçüm altyapısı, inceleme formları (5 aday), tablo doldurma |
 | Elif Duru Eken, 23\*\*\*507 | İ1, İ2, İ3, İ5 | Sınıf provası (sentetik grup 09 dilimi), D kümesi doğrulama, inceleme formları (5 aday), Tablo 8 |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
