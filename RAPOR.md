@@ -163,7 +163,7 @@ Girdilerin darboğazları farklı olduğundan (G1'de çok sayıda kısa yıldız
 |---|---|---|
 | Rasha Ceylan, 22***010 | Z1, Z4 | Repo yönetimi, Z4 taskloop+OMP_MAX, LPT implementasyonu, binding testleri, rapor tabloları, PR yönetimi |
 | Elanur Demircioğlu, 22***354 | Z2, Z3, İ4, Z4 (Rasha ile birlikte) | İç paralellik, reduction, detrend paralellik, gerçek veri indirme/katalog, inceleme formları |
-| Duru Eken, 23***491 | İ1 (SIMD), İ5 (Binding), Ölçüm altyapısı | SIMD vektörleştirme, binding testleri, ölçüm altyapısı, inceleme formları (5 aday), tablo doldurma |
+| Duru Eken, 23***491 | İ1 (SIMD), İ5 (Binding), Ölçüm altyapısı |  |
 | Elif Duru Eken, 23\*\*\*507 | İ1, İ2, İ3, İ5 | Sınıf provası (sentetik grup 09 dilimi), D kümesi doğrulama, inceleme formları (5 aday), Tablo 8 |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
